@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate config.js from secrets
         env:
-          DATA_REPO: ${{ secrets.DATA_REPO }}
+          DATA_REPO: ${{ github.repository }}
           VISITOR_TOKEN: ${{ secrets.VISITOR_TOKEN }}
         run: |
           node -e "require('fs').writeFileSync('docs/config.js','window.KF_CONFIG='+JSON.stringify({repo:process.env.DATA_REPO,visitorToken:process.env.VISITOR_TOKEN})+';')"
