@@ -1,4 +1,4 @@
-// 拓界云客服 - HTTP + SSE + JSON file storage
+// 丰收云客服 - HTTP + SSE + JSON file storage
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +16,7 @@ const PUBLIC = path.join(__dirname, 'public');
 
 const defaults = () => ({
   config: {
-    title: '在线客服',
+    title: '丰收云客服',
     tag: '客服中心',
     status: '客服在线',
     badge: '官方客服',

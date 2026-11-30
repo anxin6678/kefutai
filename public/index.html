@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>在线客服</title>
+<title>丰收云客服</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;background:linear-gradient(135deg,#f5f7fb,#e6eefc);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -32,10 +32,34 @@ footer{background:#22262b;padding:16px 28px 22px;display:flex;flex-direction:col
 textarea{flex:1;height:96px;resize:none;background:#272b30;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px;font:inherit}
 button{align-self:center;border:0;color:#fff;font-weight:700;padding:14px 26px;border-radius:12px;background:linear-gradient(90deg,#1b7cff,#33dcc9);cursor:pointer}
 button:disabled{opacity:.55}
-a{color:#7fd4ff}
+a{color:#137d69}
+body{background:radial-gradient(circle at 15% 15%,#ddf1df 0,transparent 35%),radial-gradient(circle at 85% 85%,#f8eaca 0,transparent 38%),#f4f7f2;color:#25382f}
+.app{height:min(90vh,760px);border:1px solid #dfece4;border-radius:26px;box-shadow:0 24px 70px #244b3224;background:#f8faf7}
+header{background:#fff;color:#203a2e;padding:20px 28px;border-bottom:1px solid #edf2eb}
+.av{width:50px;height:50px;background:#d8eee0 center/cover;border:0;border-radius:16px;display:grid;place-items:center;color:#1c7852;font-size:21px;font-weight:700}
+.av:not([style*="url"])::after{content:"丰"}
+.tag{background:#e8f4e9;color:#3f8254;font-weight:600;letter-spacing:.04em}
+.brand{font-size:11px;color:#729380;margin-right:6px;letter-spacing:.03em}
+.t{font-size:19px;margin:4px 0;color:#173b2b}.s{color:#638375}
+.s::before{content:"";display:inline-block;width:7px;height:7px;background:#41bf7b;border-radius:50%;margin-right:6px;vertical-align:middle}
+.pill{background:#eff7ef;border:1px solid #dcece0;color:#47745b}
+.notice{background:#fff9eb;color:#836b35;border:1px solid #f4e7c7;margin:12px 24px 0;border-radius:12px;line-height:1.55}
+.notice span{background:transparent;color:#9c824e}
+.card{background:#e7f2e9;color:#315d42;border:1px solid #d7e9da;border-radius:16px;margin:18px auto 0}
+#msgs{min-height:0;padding:16px 30px;background:transparent;-webkit-overflow-scrolling:touch}
+.bubwrap{max-width:min(76%,620px)}
+.bub{max-width:none;background:#fff;color:#253c30;border:1px solid #e4ede5;box-shadow:0 4px 16px #2b563008;border-radius:4px 16px 16px 16px;line-height:1.6}
+.me .bub{background:#1c8462;color:white;border:0;border-radius:16px 4px 16px 16px}
+.me .bub a{color:#fff;text-decoration:underline}
+.badge{background:#dff0e3;color:#47845e;font-weight:600}
+footer{background:#fff;border-top:1px solid #edf2eb;padding:16px 24px 20px}
+textarea{min-width:0;height:74px;background:#f7faf6;color:#253c30;border:1px solid #dce9df;outline:none}
+textarea:focus{border-color:#59ae79;box-shadow:0 0 0 3px #8bd1a326}
+button{background:#208a63}
+button:hover{background:#187b57}
 @media(max-width:600px){
   html{height:100%;overflow:hidden}
-  body{height:var(--visible-height,100vh);height:var(--visible-height,100dvh);min-height:0;overflow:hidden;align-items:stretch;background:#fff}
+  body{height:var(--visible-height,100vh);height:var(--visible-height,100dvh);min-height:0;overflow:hidden;align-items:stretch;background:#f8faf7}
   .app{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
   header{gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
   .av{width:40px;height:40px;border-radius:50%}
@@ -46,7 +70,8 @@ a{color:#7fd4ff}
   .card{display:none}
   #msgs{min-height:0;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .row{gap:6px;margin:10px 0}
-  .bub{max-width:86%;padding:10px 12px;border-radius:14px;font-size:15px;line-height:1.5}
+  .bubwrap{max-width:86%}
+  .bub{max-width:none;padding:10px 12px;font-size:15px;line-height:1.5}
   .bub small{font-size:10px}
   footer{flex:none;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:0}
   .in{align-items:flex-end;gap:8px}
@@ -59,13 +84,13 @@ a{color:#7fd4ff}
 <div class="app">
   <header>
     <div class="av" id="av"></div>
-    <div><span class="tag" id="tag"></span><div class="t" id="title"></div><div class="s" id="status"></div></div>
-    <div class="grow"></div><div class="pill">🔔 通知设置</div>
+    <div><span class="brand">丰收云客服</span><span class="tag" id="tag"></span><div class="t" id="title"></div><div class="s" id="status"></div></div>
+    <div class="grow"></div><div class="pill">丰收云客服 · 用心服务</div>
   </header>
   <div class="notice" id="floatNotice"><span>📢</span><b>微信用户可点击右上角「···」，选择「浮窗」，方便下次返回。具体选项以微信显示为准。</b><span role="button" aria-label="关闭浮窗提示" tabindex="0" onclick="this.parentNode.style.display='none'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">✕</span></div>
   <div class="notice" id="noticeBox"><span>📢</span><b id="notice"></b><span onclick="this.parentNode.style.display='none'">✕</span></div>
   <div class="card" id="card"></div>
-  <div id="msgs"></div>
+  <div id="msgs" role="log" aria-label="聊天消息" aria-live="polite"></div>
   <footer>
     <div class="in"><textarea id="ta" placeholder="请输入需要咨询的内容"></textarea><button id="btn">发送</button></div>
   </footer>
@@ -148,7 +173,7 @@ async function send() {
   }
 }
 $('btn').onclick = send;
-$('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+$('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } };
 </script>
 </body>
 </html>

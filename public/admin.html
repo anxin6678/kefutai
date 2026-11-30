@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>拓界云客服 - 后台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>丰收云客服 - 工作台</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100vh;background:#16181c;color:#e8eaed;font:14px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;padding:8px;gap:8px}
@@ -41,12 +41,58 @@ h4{margin:0}
 #login{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:9}
 #login form{background:#1f2328;border:1px solid #2b3a55;padding:28px;border-radius:14px;display:flex;flex-direction:column;gap:12px;width:300px}
 @media(max-width:1000px){.main{grid-template-columns:1fr}.top{flex-wrap:wrap}}
+body{background:#f1f5ef;color:#25382f;padding:14px;gap:12px}
+button{background:#fff;border:1px solid #dce8dd;color:#42634e;border-radius:10px;padding:8px 12px;transition:background .15s,border-color .15s}
+button:hover{background:#edf6ed;border-color:#a9d2b4}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #42a677;outline-offset:2px}
+button.pri{background:#218762;border-color:#218762;color:#fff}
+button.pri:hover{background:#196f50}
+button.danger{background:#fff6f3;color:#b45445;border-color:#f0d7d0}
+input,select,textarea{background:#f8faf7;border:1px solid #dde9df;color:#25382f;border-radius:10px}
+.top{background:#fff;border:1px solid #e1ece1;border-radius:16px;padding:12px 16px;box-shadow:0 6px 24px #345d3c09}
+.logo{display:flex;align-items:center;gap:10px;font-size:17px;color:#214b33;white-space:nowrap}
+.logo::before{content:"丰";display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#dff1e1;color:#207b4f;font-weight:700}
+.main{grid-template-columns:260px minmax(0,1fr) 190px 310px;gap:12px}
+.panel{background:#fff;border:1px solid #e1ece1;border-radius:16px;box-shadow:0 6px 24px #345d3c09}
+.stats{padding:14px;gap:6px}
+.stat{background:#f6faf5;border-color:#e4eee3;color:#345a41}
+.stat small{color:#789380}.stat.on{background:#e2f2e5;border-color:#cfe8d3}
+.list{border-top:1px solid #edf2eb}
+.item{margin:5px 8px;padding:12px;border-radius:11px}
+.item:hover,.item.sel{background:#edf7ef}
+.item .l,.item .tm{color:#789080}.dot{background:#c1cec3}.dot.on{background:#41bd79}
+.badge{background:#e68160}
+.head{border-color:#edf2eb;padding:16px}.head b{color:#234831}
+#msgs{background:#f8faf7;padding:18px}
+.m{background:#fff;color:#2d4536;border:1px solid #e7eee6;border-radius:4px 14px 14px 14px}
+.m.agent{background:#218762;color:#fff;border-color:#218762;border-radius:14px 4px 14px 14px}
+.m.sys{color:#819387}
+.compose{border-color:#edf2eb;background:#fff}.compose textarea{background:#f8faf7}
+.tabs{border-color:#edf2eb;padding:10px;gap:6px}
+.tabs button.act{background:#e5f4e8;border-color:#acd7b5;color:#24784c;font-weight:600}
+.side{padding:16px}.box{background:#f8faf7;border-color:#e1ece1}.qr{border-color:#e1ece1}.qr:hover{background:#edf7ef}
+#login{background:#193627a8;backdrop-filter:blur(4px)}
+#login form{background:#fff;border:1px solid #e3eee4;border-radius:20px;box-shadow:0 20px 60px #102e1d33;width:min(340px,calc(100vw - 32px))}
+#login h3{color:#214b33}
+@media(max-width:1400px) and (min-width:1001px){.main{grid-template-columns:210px minmax(0,1fr) 160px 260px}}
+@media(max-width:1000px){
+  body{height:auto;min-height:100vh;padding:8px;gap:8px}
+  .top{flex-wrap:wrap}.top .grow{display:none}
+  .main{display:flex;flex-direction:column;min-height:0}
+  .main>.panel:first-child{height:320px;flex:none}
+  .main>.panel:nth-child(2){height:55vh;min-height:370px;flex:none}
+  .main>.panel:nth-child(3){min-height:90px;flex:none}
+  .main>.panel:nth-child(4){min-height:400px;flex:none}
+  .head{flex-wrap:wrap}.head .grow{display:none}
+  .side{overflow:visible}
+  .main>.panel:nth-child(4) .side{overflow:auto}
+}
 </style>
 </head>
 <body>
-<div id="login"><form id="lf"><h3 style="margin:0">拓界云客服 · 登录</h3><input id="pw" type="password" placeholder="管理员密码" autofocus><button class="pri">登录</button><small id="err" style="color:#f77"></small></form></div>
+<div id="login"><form id="lf"><h3 style="margin:0">丰收云客服 · 工作台</h3><small>欢迎回来，请登录以管理客户会话</small><input id="pw" type="password" placeholder="管理员密码" autocomplete="current-password" autofocus><button class="pri">登录</button><small id="err" style="color:#b45445"></small></form></div>
 <div class="top">
-  <span class="logo">拓界云客服</span><span id="rt" style="font-size:12px;color:#2fd49a">● 实时在线</span><span class="grow"></span>
+  <span class="logo">丰收云客服</span><span id="rt" style="font-size:12px;color:#738e7b">● 连接中</span><span class="grow"></span>
   <button onclick="broadcast()">批量发送</button>
   <button onclick="tab('ann')">公告</button>
   <button id="notifBtn" onclick="toggleNotif()">提醒已关</button>
@@ -61,11 +107,11 @@ h4{margin:0}
       <div class="stat"><b id="sUnr">0</b><small>未读</small></div>
     </div>
     <div style="padding:0 12px 10px;display:flex;gap:8px"><select id="grp" onchange="renderList()"></select><button onclick="tab('grp')">管理分组</button></div>
-    <div style="padding:0 12px 10px"><input id="q" placeholder="搜索访客或消息" oninput="renderList()"></div>
+    <div style="padding:0 12px 10px"><input id="q" placeholder="搜索访客或最近消息" oninput="renderList()"></div>
     <div class="list" id="list"></div>
   </div>
   <div class="panel">
-    <div class="head"><div><b id="cTitle">请选择一个会话</b><div id="cSub" style="font-size:12px;color:#aab">等待访客消息</div></div><span class="grow"></span>
+    <div class="head"><div><b id="cTitle">请选择一个会话</b><div id="cSub" style="font-size:12px;color:#789080">等待访客消息</div></div><span class="grow"></span>
       <select id="cGroup" style="width:120px;display:none" onchange="setGroup()"></select>
       <button id="endBtn" style="display:none" onclick="endSession()">结束会话</button><button id="delBtn" class="danger" style="display:none" onclick="delSession()">删除</button></div>
     <div id="msgs"><div class="empty" style="height:100%;display:flex;align-items:center;justify-content:center">从左侧选择一个访客会话</div></div>
@@ -104,7 +150,7 @@ async function start() {
   $('login').style.display = 'none';
   renderAll();
   const es = new EventSource('/api/admin/events');
-  es.onopen = () => { $('rt').textContent = '● 实时在线'; $('rt').style.color = '#2fd49a'; };
+  es.onopen = () => { $('rt').textContent = '● 实时在线'; $('rt').style.color = '#218762'; };
   es.onerror = () => { $('rt').textContent = '● 重连中'; $('rt').style.color = '#e90'; };
   es.addEventListener('message', (e) => {
     const { sid, message, session } = JSON.parse(e.data);
@@ -136,7 +182,7 @@ function renderList() {
   $('list').innerHTML = rows.map((s) => `<div class="item ${cur && cur.id === s.id ? 'sel' : ''}" onclick="open_('${s.id}')">
     <span class="dot ${s.online ? 'on' : ''}" style="margin-top:6px"></span>
     <div><div class="n">${esc(s.name)}${s.unread ? `<span class="badge">${s.unread}</span>` : ''}</div>
-    <div class="l">${s.last ? (s.last.from === 'visitor' ? '访客：' : '客服：') + esc(s.last.text) : ''}</div></div><span class="tm">${fmt(s.updated)}</span></div>`).join('');
+    <div class="l">${s.last ? (s.last.from === 'visitor' ? '访客：' : '客服：') + esc(s.last.text) : ''}</div></div><span class="tm">${fmt(s.updated)}</span></div>`).join('') || '<div class="empty" style="padding:24px">暂无符合条件的会话</div>';
 }
 async function open_(id) {
   cur = await call('GET', '/api/admin/session/' + id);
@@ -171,7 +217,7 @@ async function reply(text) {
     alert('发送失败，请检查连接后重试。');
   }
 }
-$('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); reply(); } };
+$('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); reply(); } };
 async function setGroup() { await call('PUT', '/api/admin/session/' + cur.id, { group: $('cGroup').value }); cur.group = $('cGroup').value; upsert({ ...S.sessions.find((x) => x.id === cur.id), group: cur.group }); renderChat(); }
 async function endSession() { if (cur) await call('PUT', '/api/admin/session/' + cur.id, { ended: true }); cur.ended = true; renderChat(); }
 async function delSession() { if (cur && confirm('确定删除该会话？')) await call('DELETE', '/api/admin/session/' + cur.id); }
