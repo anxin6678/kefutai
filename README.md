@@ -1,23 +1,24 @@
-# 拓界云客服（kefutai）
+# 拓界云客服（GitHub Pages 版）
 
-零依赖 Node.js 云客服系统：用户端聊天页 `/`，客服后台 `/admin`。
+纯静态页面，无需服务器。数据存放在一个**私有数据仓库**里：每个访客会话 = 一个 issue，消息 = 评论，配置 = issue #1。
 
-- 用户端：渐变头部、公告栏、欢迎语、官方客服标签、实时聊天
-- 后台：会话列表/统计/搜索/分组、实时收发、结束/删除会话、批量发送、新消息提醒、快捷语、自动回复（关键词规则）、用户端外观设置、链接模式、链接+二维码、访客分组、系统公告
+- 用户端：`https://anxin6678.github.io/kefutai/`
+- 后台：`https://anxin6678.github.io/kefutai/admin.html`（输入你自己的 GitHub Token 登录）
 
-## 运行
+## 部署步骤
 
-```bash
-ADMIN_PASSWORD=你的密码 npm start   # http://localhost:3000  后台 /admin
-```
+1. 新建私有仓库 `anxin6678/kefutai-data`（空仓库即可，需开启 Issues）。
+2. 创建两个 **fine-grained token**，仓库范围只选 `kefutai-data`，权限 Issues: Read and write：
+   - **管理员 token**：自己登录后台时输入，不要存进任何仓库。
+   - **访客 token**：给用户端页面用。
+3. 本仓库 Settings → Secrets and variables → Actions 添加：
+   - `DATA_REPO` = `anxin6678/kefutai-data`
+   - `VISITOR_TOKEN` = 访客 token
+4. Settings → Pages → Source 选 **GitHub Actions**，然后运行 "Deploy to GitHub Pages" 工作流。
 
-默认后台密码 `admin123`，**务必通过环境变量 `ADMIN_PASSWORD` 修改**。数据保存在 `data/data.json`（可用 `DATA_FILE` 指定）。
+## 重要限制
 
-## 部署
-
-GitHub Pages 只能托管静态页面，无法运行后端，因此：
-
-- **Docker**：推送到 `main` 后 GitHub Actions 自动构建镜像到 `ghcr.io/anxin6678/kefutai:latest`
-  `docker run -d -p 3000:3000 -e ADMIN_PASSWORD=xxx -v kefu:/data ghcr.io/anxin6678/kefutai:latest`
-- **Render / Railway / Fly.io 等**：连接本仓库，Start Command 为 `node server.js`，设置 `ADMIN_PASSWORD`，挂载持久卷并设置 `DATA_FILE`。
-- **Codespaces**：`npm start` 后将 3000 端口设为 Public 即可临时访问。
+- 访客 token 会随页面下发，任何人都能取到：他们可以读取/写入该数据仓库的 issue（包括其他访客的聊天），所以**数据仓库只放客服数据**，token 只给 Issues 权限，泄露后可随时作废重发。
+- 靠轮询 GitHub API（访客 4 秒一次），所有访客共用同一 token 的 5000 次/小时限额，只适合小规模使用；不是真正的实时。
+- 自动回复由访客浏览器触发；没有语音/视频/文件功能。
+- 要真正的隐私与实时，需要自己的后端服务。

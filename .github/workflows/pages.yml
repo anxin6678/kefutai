@@ -1,0 +1,30 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate config.js from secrets
+        env:
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          VISITOR_TOKEN: ${{ secrets.VISITOR_TOKEN }}
+        run: |
+          node -e "require('fs').writeFileSync('docs/config.js','window.KF_CONFIG='+JSON.stringify({repo:process.env.DATA_REPO,visitorToken:process.env.VISITOR_TOKEN})+';')"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - uses: actions/deploy-pages@v4
