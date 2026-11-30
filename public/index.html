@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>在线客服</title>
 <style>
 *{box-sizing:border-box}
@@ -31,7 +31,28 @@ footer{background:#22262b;padding:16px 28px 22px;display:flex;flex-direction:col
 .in{display:flex;gap:12px;align-items:stretch}
 textarea{flex:1;height:96px;resize:none;background:#272b30;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px;font:inherit}
 button{align-self:center;border:0;color:#fff;font-weight:700;padding:14px 26px;border-radius:12px;background:linear-gradient(90deg,#1b7cff,#33dcc9);cursor:pointer}
+button:disabled{opacity:.55}
 a{color:#7fd4ff}
+@media(max-width:600px){
+  html{height:100%;overflow:hidden}
+  body{height:var(--visible-height,100vh);height:var(--visible-height,100dvh);min-height:0;overflow:hidden;align-items:stretch;background:#fff}
+  .app{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+  header{gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
+  .av{width:40px;height:40px;border-radius:50%}
+  .t{font-size:16px;max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pill{display:none}
+  .notice{margin:8px 10px;padding:8px 10px;gap:6px;border-radius:9px;font-size:12px;line-height:1.45}
+  .notice span[role="button"],.notice span[onclick]{flex:none;padding:6px}
+  .card{display:none}
+  #msgs{min-height:0;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .row{gap:6px;margin:10px 0}
+  .bub{max-width:86%;padding:10px 12px;border-radius:14px;font-size:15px;line-height:1.5}
+  .bub small{font-size:10px}
+  footer{flex:none;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:0}
+  .in{align-items:flex-end;gap:8px}
+  textarea{min-width:0;height:52px;max-height:120px;padding:14px 12px;border-radius:14px;font-size:16px;line-height:22px}
+  button{min-height:48px;padding:0 18px;border-radius:14px}
+}
 </style>
 </head>
 <body>
@@ -56,6 +77,16 @@ if (!/^[a-f0-9]{64}$/.test(sid || '')) {
   localStorage.setItem('kf_sid', sid);
 }
 const $ = (i) => document.getElementById(i);
+function updateVisibleHeight() {
+  if (window.matchMedia('(max-width: 600px)').matches) {
+    document.documentElement.style.setProperty('--visible-height', `${window.visualViewport?.height || window.innerHeight}px`);
+  } else {
+    document.documentElement.style.removeProperty('--visible-height');
+  }
+}
+updateVisibleHeight();
+window.addEventListener('resize', updateVisibleHeight, { passive: true });
+window.visualViewport?.addEventListener('resize', updateVisibleHeight, { passive: true });
 let cfg = {};
 function applyCfg(c) {
   cfg = c;
