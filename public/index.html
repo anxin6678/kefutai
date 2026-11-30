@@ -41,6 +41,7 @@ a{color:#7fd4ff}
     <div><span class="tag" id="tag"></span><div class="t" id="title"></div><div class="s" id="status"></div></div>
     <div class="grow"></div><div class="pill">🔔 通知设置</div>
   </header>
+  <div class="notice" id="floatNotice"><span>📢</span><b>微信用户可点击右上角「···」，选择「浮窗」，方便下次返回。具体选项以微信显示为准。</b><span role="button" aria-label="关闭浮窗提示" tabindex="0" onclick="this.parentNode.style.display='none'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">✕</span></div>
   <div class="notice" id="noticeBox"><span>📢</span><b id="notice"></b><span onclick="this.parentNode.style.display='none'">✕</span></div>
   <div class="card" id="card"></div>
   <div id="msgs"></div>

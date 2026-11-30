@@ -1,8 +1,9 @@
-// 拓界云客服 - zero-dependency Node.js server (HTTP + SSE + JSON file storage)
+// 拓界云客服 - HTTP + SSE + JSON file storage
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
@@ -201,6 +202,17 @@ async function api(req, res, url) {
       groups: db.groups, announcements: db.announcements,
     });
   }
+  if (p === '/api/admin/qr' && m === 'GET') {
+    const value = url.searchParams.get('url') || '';
+    let target;
+    try { target = new URL(value); } catch { return send(res, 400, { error: '请输入有效的访问链接' }); }
+    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password || Buffer.byteLength(value) > 1024) {
+      return send(res, 400, { error: '仅支持不含凭据的 HTTP 或 HTTPS 链接（最长 1024 字节）' });
+    }
+    const image = await QRCode.toBuffer(value, { type: 'png', width: 1024, margin: 4, errorCorrectionLevel: 'M' });
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+    return res.end(image);
+  }
   let mm;
   if ((mm = p.match(/^\/api\/admin\/session\/([\w-]+)$/))) {
     const s = db.sessions[mm[1]];
@@ -306,6 +318,6 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: '服务器处理失败' });
   }
 });
-server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
-  console.log(`客服台运行于 ${process.env.HOST || '127.0.0.1'}:${server.address().port}`);
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+  console.log(`客服台运行于 ${process.env.HOST || '0.0.0.0'}:${server.address().port}`);
 });

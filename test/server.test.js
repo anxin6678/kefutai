@@ -6,14 +6,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
 const { randomBytes } = require('node:crypto');
+const { PNG } = require('pngjs');
+const jsQR = require('jsqr');
 
 const password = 'testing-password-123';
 const sid = randomBytes(32).toString('hex');
 const entry = path.join(__dirname, '..', 'server.js');
 
-async function start(file) {
+async function start(file, host = '127.0.0.1') {
+  const env = { ...process.env, PORT: '0', DATA_FILE: file, ADMIN_PASSWORD: password };
+  if (host === null) delete env.HOST;
+  else env.HOST = host;
   const child = spawn(process.execPath, [entry], {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: '0', DATA_FILE: file, ADMIN_PASSWORD: password },
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let errors = '';
@@ -24,7 +29,7 @@ async function start(file) {
   ]);
   const port = String(data).match(/:(\d+)/)?.[1];
   if (!port) throw new Error('No listening port: ' + data);
-  return { child, url: `http://127.0.0.1:${port}` };
+  return { child, url: `http://127.0.0.1:${port}`, output: String(data) };
 }
 
 async function stop(child) {
@@ -85,6 +90,38 @@ test('visitor and admin exchange messages and retain data after restart', async 
     assert.equal((await fetch(server.url + '/api/admin/state', { headers: { Cookie: secondCookie } })).status, 401);
   } finally {
     abort.abort();
+    if (server) await stop(server.child);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('default listener serves a scannable QR code only to an authenticated admin', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
+  let server;
+  try {
+    server = await start(path.join(dir, 'data.json'), null);
+    assert.match(server.output, /0\.0\.0\.0:/);
+    const target = 'https://example.test:8443/客服?source=微信';
+    const qrPath = '/api/admin/qr?url=' + encodeURIComponent(target);
+    assert.equal((await fetch(server.url + qrPath)).status, 401);
+    const login = await fetch(server.url + '/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+    });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const headers = { Cookie: cookie };
+    for (const value of [target, 'https://example.test/' + 'a'.repeat(1003)]) {
+      assert.ok(Buffer.byteLength(value) <= 1024);
+      const image = await fetch(server.url + '/api/admin/qr?url=' + encodeURIComponent(value), { headers });
+      assert.equal(image.status, 200);
+      assert.match(image.headers.get('content-type'), /image\/png/);
+      const png = PNG.sync.read(Buffer.from(await image.arrayBuffer()));
+      assert.equal(jsQR(new Uint8ClampedArray(png.data), png.width, png.height).data, value);
+    }
+    for (const invalid of ['', 'javascript:alert(1)', 'https://u:p@example.test/', 'https://example.test/' + 'a'.repeat(1024)]) {
+      const response = await fetch(server.url + '/api/admin/qr?url=' + encodeURIComponent(invalid), { headers });
+      assert.equal(response.status, 400, invalid);
+    }
+  } finally {
     if (server) await stop(server.child);
     await rm(dir, { recursive: true, force: true });
   }

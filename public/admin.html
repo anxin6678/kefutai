@@ -210,14 +210,49 @@ function renderSide() {
       <button class="pri" onclick="saveCfg()">保存用户端设置</button>`;
   } else if (curTab === 'link') {
     const u = location.origin + '/';
-    el.innerHTML = `<h4>用户端链接</h4><div class="box"><b style="word-break:break-all">${esc(u)}</b>
-      <button onclick="navigator.clipboard.writeText('${u}');this.textContent='已复制'">复制网址</button><button onclick="window.open('${u}')">打开用户端</button></div>`;
+    el.innerHTML = `<h4>用户端链接和二维码</h4><div class="box">
+      <label for="visitorUrl">访客可访问的网址</label><input id="visitorUrl" type="url" value="${esc(u)}" maxlength="1024">
+      <small>如当前地址为 127.0.0.1 或 localhost，请改为访客可访问的域名或 IP。公网请使用 HTTPS。</small>
+      <button onclick="generateLink()">生成链接和二维码</button>
+      <a id="visitorLink" target="_blank" rel="noopener noreferrer" style="word-break:break-all"></a>
+      <img id="visitorQr" alt="访客链接二维码" style="background:white;width:100%;display:none" onerror="this.style.display='none';$('qrDownload').style.display='none';$('qrError').textContent='二维码生成失败，请检查链接或重新登录。'">
+      <small id="qrError" style="color:#f77"></small>
+      <button onclick="copyVisitorLink()">复制网址</button><a id="qrDownload" download="客服二维码.png" style="display:none;color:#7fd4ff">保存二维码</a></div>`;
+    generateLink();
   } else if (curTab === 'grp') {
     el.innerHTML = `<h4>访客分组（${S.groups.length}/50）</h4><small>每行一个分组；删除分组不会删除访客或聊天记录。</small><textarea id="gt" rows="8">${esc(S.groups.join('\n'))}</textarea><button class="pri" onclick="saveGroups()">保存分组</button>`;
   } else {
     el.innerHTML = `<h4>平台公告</h4>${S.announcements.map((a) => `<div class="box"><b>${esc(a.title)}</b><span>${esc(a.body)}</span><small>${fmt(a.t)}</small></div>`).join('') || '<small>暂无公告</small>'}
       <h4>发布 / 编辑</h4><input id="at" placeholder="标题"><textarea id="ab" rows="3" placeholder="内容"></textarea>
       <button class="pri" onclick="addAnn()">发布公告</button><button class="danger" onclick="clearAnn()">清空公告</button>`;
+  }
+}
+function generateLink() {
+  const link = $('visitorLink'), img = $('visitorQr'), download = $('qrDownload');
+  let url;
+  try {
+    url = new URL($('visitorUrl').value.trim());
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || new TextEncoder().encode(url.href).length > 1024) throw new Error('invalid');
+  } catch {
+    $('qrError').textContent = '请输入有效的 HTTP 或 HTTPS 链接（不能包含用户名或密码，最长 1024 字节）。';
+    link.removeAttribute('href'); link.textContent = ''; img.style.display = 'none'; download.style.display = 'none';
+    return;
+  }
+  $('qrError').textContent = '';
+  link.href = url.href; link.textContent = url.href;
+  const qrUrl = '/api/admin/qr?url=' + encodeURIComponent(url.href);
+  img.style.display = ''; img.src = qrUrl;
+  download.href = qrUrl; download.style.display = '';
+}
+async function copyVisitorLink() {
+  const url = $('visitorLink').getAttribute('href');
+  if (!url) { $('qrError').textContent = '请先生成有效链接。'; return; }
+  try {
+    await navigator.clipboard.writeText(url);
+    $('qrError').textContent = '网址已复制。';
+  } catch (error) {
+    console.error('复制网址失败', error);
+    $('qrError').textContent = '无法自动复制，请手动复制上面的链接。';
   }
 }
 async function saveQuick() { S.quick = await call('PUT', '/api/admin/quick', lines('qt')); renderSide(); }
