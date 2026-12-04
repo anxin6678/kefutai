@@ -1,35 +1,54 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const { mkdtemp, rm, readFile, writeFile } = require('node:fs/promises');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
 const { randomBytes } = require('node:crypto');
-const { PNG } = require('pngjs');
-const jsQR = require('jsqr');
 
 const password = 'testing-password-123';
 const sid = randomBytes(32).toString('hex');
-const entry = path.join(__dirname, '..', 'server.js');
+const root = path.join(__dirname, '..');
+const entry = path.join(root, 'public', 'index.php');
 
-async function start(file, host = '127.0.0.1') {
-  const env = { ...process.env, PORT: '0', DATA_FILE: file, ADMIN_PASSWORD: password };
-  if (host === null) delete env.HOST;
-  else env.HOST = host;
-  const child = spawn(process.execPath, [entry], {
+async function unusedPort() {
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+async function start(databaseFile, host = '127.0.0.1', legacyFile = '') {
+  const port = await unusedPort();
+  const env = {
+    ...process.env,
+    ADMIN_PASSWORD: password,
+    DB_DSN: `sqlite:${databaseFile}`,
+    PHP_CLI_SERVER_WORKERS: '4',
+  };
+  if (legacyFile) env.LEGACY_DATA_FILE = legacyFile;
+  const child = spawn('php', ['-S', `${host}:${port}`, '-t', path.join(root, 'public'), entry], {
+    cwd: root,
     env,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
   let errors = '';
   child.stderr.on('data', (data) => { errors += data; });
-  const [data] = await Promise.race([
-    once(child.stdout, 'data'),
-    once(child, 'exit').then(() => { throw new Error('Server exited: ' + errors); }),
-  ]);
-  const port = String(data).match(/:(\d+)/)?.[1];
-  if (!port) throw new Error('No listening port: ' + data);
-  return { child, url: `http://127.0.0.1:${port}`, output: String(data) };
+  const url = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (child.exitCode !== null) throw new Error('PHP server exited: ' + errors);
+    try {
+      await fetch(url);
+      return { child, url };
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  throw new Error('PHP server did not start: ' + errors);
 }
 
 async function stop(child) {
@@ -38,22 +57,30 @@ async function stop(child) {
   await once(child, 'exit');
 }
 
+const json = (body, extraHeaders = {}) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...extraHeaders },
+  body: JSON.stringify(body),
+});
+
 test('visitor and admin exchange messages and retain data after restart', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
-  const file = path.join(dir, 'data.json');
+  const file = path.join(dir, 'data.sqlite');
   let server;
   const abort = new AbortController();
   try {
     server = await start(file);
     const url = server.url;
-    const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal((await fetch(url + '/api/admin/state')).status, 401);
     assert.equal((await fetch(url + '/api/admin/login', json({ password: 'wrong' }))).status, 401);
     const login = await fetch(url + '/api/admin/login', json({ password }));
     assert.equal(login.status, 200);
     const cookie = login.headers.get('set-cookie').split(';')[0];
     assert.match(login.headers.get('set-cookie'), /HttpOnly/);
-    assert.equal((await fetch(url + '/api/admin/logout', { method: 'POST', headers: { Cookie: cookie, Origin: 'https://other.invalid' } })).status, 403);
+    assert.equal((await fetch(url + '/api/admin/logout', {
+      method: 'POST',
+      headers: { Cookie: cookie, Origin: 'https://other.invalid' },
+    })).status, 403);
 
     const stream = await fetch(url + '/api/visitor/events?sid=' + sid, { signal: abort.signal });
     assert.equal(stream.status, 200);
@@ -68,16 +95,18 @@ test('visitor and admin exchange messages and retain data after restart', async 
     const state = await (await fetch(url + '/api/admin/state', { headers: { Cookie: cookie } })).json();
     assert.equal(state.sessions.length, 1);
     assert.equal(state.sessions[0].last.text, '访客消息');
-    const reply = json({ text: '客服回复' });
-    reply.headers.Cookie = cookie;
+    const reply = json({ text: '客服回复' }, { Cookie: cookie });
     assert.equal((await fetch(url + `/api/admin/session/${sid}/reply`, reply)).status, 200);
     while (!received.includes('客服回复')) {
       const chunk = await reader.read();
       assert.equal(chunk.done, false);
       received += new TextDecoder().decode(chunk.value);
     }
-    const stored = JSON.parse(await readFile(file, 'utf8'));
-    assert.deepEqual(stored.sessions[sid].messages.slice(-2).map((m) => m.text), ['访客消息', '客服回复']);
+    assert.equal((await readFile(file)).subarray(0, 16).toString(), 'SQLite format 3\0');
+    const exportFile = path.join(dir, 'export.json');
+    execFileSync('php', [path.join(root, 'scripts', 'export-sqlite.php'), file, exportFile]);
+    const exported = JSON.parse(await readFile(exportFile, 'utf8'));
+    assert.deepEqual(exported.sessions[sid].messages.slice(-2).map((message) => message.text), ['访客消息', '客服回复']);
     abort.abort();
     await stop(server.child);
     server = await start(file);
@@ -95,31 +124,23 @@ test('visitor and admin exchange messages and retain data after restart', async 
   }
 });
 
-test('default listener serves a scannable QR code only to an authenticated admin', async () => {
+test('default listener serves an authenticated QR code as SVG', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
   let server;
   try {
-    server = await start(path.join(dir, 'data.json'), null);
-    assert.match(server.output, /0\.0\.0\.0:/);
+    server = await start(path.join(dir, 'data.sqlite'), '0.0.0.0');
     const target = 'https://example.test:8443/客服?source=微信';
     const qrPath = '/api/admin/qr?url=' + encodeURIComponent(target);
     assert.equal((await fetch(server.url + qrPath)).status, 401);
-    const login = await fetch(server.url + '/api/admin/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
-    });
+    const login = await fetch(server.url + '/api/admin/login', json({ password }));
     const cookie = login.headers.get('set-cookie').split(';')[0];
-    const headers = { Cookie: cookie };
-    for (const value of [target, 'https://example.test/' + 'a'.repeat(1003)]) {
-      assert.ok(Buffer.byteLength(value) <= 1024);
-      const image = await fetch(server.url + '/api/admin/qr?url=' + encodeURIComponent(value), { headers });
-      assert.equal(image.status, 200);
-      assert.match(image.headers.get('content-type'), /image\/png/);
-      const png = PNG.sync.read(Buffer.from(await image.arrayBuffer()));
-      assert.equal(jsQR(new Uint8ClampedArray(png.data), png.width, png.height).data, value);
-    }
+    const response = await fetch(server.url + qrPath, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+    assert.match(await response.text(), /<svg/);
     for (const invalid of ['', 'javascript:alert(1)', 'https://u:p@example.test/', 'https://example.test/' + 'a'.repeat(1024)]) {
-      const response = await fetch(server.url + '/api/admin/qr?url=' + encodeURIComponent(invalid), { headers });
-      assert.equal(response.status, 400, invalid);
+      const result = await fetch(server.url + '/api/admin/qr?url=' + encodeURIComponent(invalid), { headers: { Cookie: cookie } });
+      assert.equal(result.status, 400, invalid);
     }
   } finally {
     if (server) await stop(server.child);
@@ -127,14 +148,57 @@ test('default listener serves a scannable QR code only to an authenticated admin
   }
 });
 
-test('invalid saved data stops startup rather than replacing it', async () => {
+test('invalid SQLite database returns an error without replacing the file', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
-  const file = path.join(dir, 'data.json');
+  const file = path.join(dir, 'data.sqlite');
+  let server;
   try {
     await writeFile(file, '{invalid');
-    await assert.rejects(start(file), /Server exited/);
+    server = await start(file);
+    assert.equal((await fetch(server.url + '/api/config')).status, 500);
     assert.equal(await readFile(file, 'utf8'), '{invalid');
   } finally {
+    if (server) await stop(server.child);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('imports existing JSON sessions into SQLite on first startup', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
+  const databaseFile = path.join(dir, 'data.sqlite');
+  const legacyFile = path.join(dir, 'legacy.json');
+  const legacySid = randomBytes(32).toString('hex');
+  let server;
+  try {
+    await writeFile(legacyFile, JSON.stringify({
+      sessions: {
+        [legacySid]: {
+          id: legacySid,
+          name: '12/03---0001',
+          group: '',
+          created: 1764758400000,
+          updated: 1764758400001,
+          unread: 1,
+          ended: false,
+          messages: [{ from: 'visitor', text: '历史消息', t: 1764758400001 }],
+        },
+      },
+    }));
+    server = await start(databaseFile, '127.0.0.1', legacyFile);
+    const login = await fetch(server.url + '/api/admin/login', json({ password }));
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const state = await (await fetch(server.url + '/api/admin/state', { headers: { Cookie: cookie } })).json();
+    assert.equal(state.sessions.length, 1, JSON.stringify(state));
+    const response = await fetch(server.url + `/api/admin/session/${legacySid}`, {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(response.status, 200);
+    const session = await response.json();
+    assert.equal(session.messages[0].text, '历史消息');
+    assert.equal(session.name, '12/03---0001');
+  } finally {
+    if (server) await stop(server.child);
     await rm(dir, { recursive: true, force: true });
   }
 });

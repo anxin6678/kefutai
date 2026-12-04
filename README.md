@@ -1,53 +1,187 @@
-# 丰收云客服 · Windows Server 2019 独立服务器版
+# 丰收云客服 · PHP + MySQL
 
-服务器版不使用 GitHub Token 或 GitHub Issues。访客打开 `/`，客服打开 `/admin`；聊天数据保存在服务器的 `data/data.json`。新安装的访客端默认标题为「丰收云客服」，已有自定义标题会保留，可在后台「用户端设置」中修改。目前支持文字会话、快捷语、自动回复和访客分组，不支持语音、视频或附件。此版本适合小规模测试，不适用于生产环境。
+访客打开 `/`，客服打开 `/admin`。后端使用 PHP，MySQL/MariaDB 保存设置、会话和消息。支持文字会话、快捷语、自动回复和访客分组；不支持语音、视频或附件。此版本适合单机、小规模使用，尚未经过生产安全审计。
 
-## 在 Windows Server 2019 上运行
+## Debian 12 部署（Nginx + PHP-FPM + MariaDB）
 
-1. 安装支持 Windows Server 2019 的 [Node.js LTS](https://nodejs.org/)，安装后重新打开 PowerShell，运行 `node --version` 检查。
-2. 将包含 `server.js` 和 `public` 文件夹的本项目复制到服务器，例如 `C:\kefutai`。从 GitHub 下载 ZIP 时请选择包含服务器版的分支，不能使用只包含 Pages 版的旧 `main`。
-3. 在 PowerShell 中运行以下命令；把示例密码替换成至少 12 个字符的强密码，不要将密码提交到仓库：
+### 1. 安装软件
 
-   ```powershell
-   cd C:\kefutai
-   npm ci --omit=dev
-   $env:ADMIN_PASSWORD = "请替换为自己设置的强密码"
-   node server.js
-   ```
+```sh
+sudo apt update
+sudo apt install -y nginx mariadb-server php-fpm php-mysql php-mbstring php-xml composer git
+```
 
-4. 在服务器本机浏览器访问 `http://127.0.0.1:3000/`，后台为 `http://127.0.0.1:3000/admin`。用上面的密码登录后台，再打开另一个浏览器窗口测试发送和回复。关闭 PowerShell 窗口会停止服务，重启后需要重新设置环境变量并启动。
-5. 默认监听所有 IPv4 网卡（`0.0.0.0`）。仅在可信内网测试，并在 Windows 防火墙及云服务器安全组中仅允许可信来源访问 TCP 3000。内网其他设备使用 `http://服务器内网IP:3000/`。明文 HTTP 会暴露后台密码和聊天内容，不要直接开放到互联网。
-6. 如需公网访问，启动前设置 `$env:HOST = "127.0.0.1"`，并配置域名和 HTTPS 反向代理，将 HTTPS 请求转发至 `http://127.0.0.1:3000`（支持 SSE，关闭代理缓冲），只开放 443，并限制后台访问。访客和后台必须访问同一个域名；应用本身不提供 HTTPS。
+确认 PHP 的 PDO MySQL 驱动已启用：
 
-访客页适配微信手机屏幕和软键盘：聊天区域占满可视高度、输入框避开安全区、消息气泡适配窄屏；并提示用户自行在右上角菜单中选择浮窗（不能强制开启）。后台「链接生成」可以输入访客实际使用的地址，生成链接和二维码（二维码在本机生成）；从服务器本机登录时默认的 `127.0.0.1` 不能供其他设备访问，需改成域名或可访问的 IP。
+```sh
+php -m | grep -E 'PDO|pdo_mysql|mbstring'
+```
 
-定期备份 `data/data.json`，不要公开或提交它；应用关闭后才能安全复制数据文件。数据库文件损坏或无法写入时请先恢复备份并检查权限。仅单进程运行，服务重启后后台需要重新登录。它尚未经过生产安全审计，公网使用前还需限流、监控和安全加固。
+输出应包含 `PDO`、`pdo_mysql` 和 `mbstring`。若 CLI 与 FPM 的 PHP 版本不同，请确认 FPM 使用的版本也启用了 `pdo_mysql`。
 
-## 验证
+### 2. 创建数据库和专用账号
 
-在项目目录先运行 `npm ci`，再运行 `npm test`。测试会创建临时数据并检查会话收发、二维码和重启后的持久化。
+先生成数据库密码：
 
----
+```sh
+openssl rand -hex 32
+```
 
-# 原 GitHub Pages 版
+打开 MariaDB 管理控制台：
 
-纯静态页面，使用本仓库的 Issues 存储数据：每个访客会话 = 一个 issue，消息 = 评论，配置 = issue #1。
+```sh
+sudo mariadb
+```
 
-**本仓库是公开的：聊天记录会公开。现有工作流还会将访客 Token 发布到公开网页，使任何人都能用它修改 Issues。不要使用这个方案处理真实客服数据，也不要将 Token 添加到工作流。**
+将下面的密码占位符替换为刚生成的值：
 
-- 用户端：`https://anxin6678.github.io/kefutai/`
-- 后台：`https://anxin6678.github.io/kefutai/admin.html`（输入你自己的 GitHub Token 登录）
+```sql
+CREATE DATABASE kefutai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'kefutai'@'127.0.0.1' IDENTIFIED BY '替换为生成的数据库密码';
+GRANT ALL PRIVILEGES ON kefutai.* TO 'kefutai'@'127.0.0.1';
+EXIT;
+```
 
-## 部署步骤
+应用使用单独的 `kefutai` 账号连接数据库，不要使用 MariaDB 的 root 账号。
 
-1. 当前仓库是 `anxin6678/kefutai`，已开启 Issues，无需创建 `kefutai-data`。
-2. Pages 可从 `main` 分支的 `/docs` 目录发布静态页面。工作流模式会使用当前仓库作为数据仓库。
-3. 后台需要对本仓库有 Issues 读写权限的 GitHub Token。首次使用必须先登录后台，初始化配置 issue #1 和 `session` 标签，再让访客进入。
-4. 访客发送消息需要服务端接口，代替现有将 Token 放进公开网页的方案。当前项目尚未接入安全的访客后端，因此仅发布 Pages 页面不能安全地收发消息。
+### 3. 安装应用
 
-## 重要限制
+```sh
+sudo mkdir -p /var/www/kefutai
+sudo git clone https://github.com/anxin6678/kefutai.git /var/www/kefutai
+cd /var/www/kefutai
+sudo composer install --no-dev --optimize-autoloader
+sudo chown -R root:root /var/www/kefutai
+sudo chmod -R a=rX,u+w /var/www/kefutai
+```
 
-- 如已运行工作流且设置了 `VISITOR_TOKEN`，应立即在 GitHub 撤销该 Token；GitHub Actions Secret 在生成的公开页面中不再保密。
-- 靠轮询 GitHub API（访客 4 秒一次），所有访客共用同一 token 的 5000 次/小时限额，只适合小规模使用；不是真正的实时。
-- 自动回复由访客浏览器触发；没有语音/视频/文件功能。
-- 要真正的隐私与实时，需要自己的后端服务。
+如果不是从 GitHub 克隆，请将项目文件上传到 `/var/www/kefutai`。Nginx 网站根目录应设为 `/var/www/kefutai/public`。
+
+### 4. 配置 PHP-FPM 数据库连接
+
+生成后台强密码：
+
+```sh
+openssl rand -hex 32
+```
+
+用 `ls /etc/php/*/fpm/pool.d/` 确认 PHP 版本，然后编辑对应池配置，例如：
+
+```sh
+sudo nano /etc/php/8.2/fpm/pool.d/www.conf
+```
+
+在配置中加入以下环境变量，并替换两个密码：
+
+```ini
+env[ADMIN_PASSWORD] = "替换为生成的后台密码"
+env[DB_DSN] = "mysql:host=127.0.0.1;dbname=kefutai;charset=utf8mb4"
+env[DB_USER] = "kefutai"
+env[DB_PASSWORD] = "替换为生成的数据库密码"
+```
+
+如果 PHP 版本不是 8.2，请使用实际版本的配置路径和服务名。PHP-FPM 的配置文件包含数据库凭据，应限制为 root 可读。
+
+### 5. 配置 Nginx
+
+创建站点配置：
+
+```sh
+sudo nano /etc/nginx/sites-available/kefutai
+```
+
+将 `chat.example.com` 替换为自己的域名，并按 `/run/php/` 中实际的 FPM socket 修改 `fastcgi_pass`：
+
+```nginx
+server {
+    listen 80;
+    server_name chat.example.com;
+    root /var/www/kefutai/public;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location /api/ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_buffering off;
+        fastcgi_read_timeout 1h;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    location ~ \.php$ {
+        return 404;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}
+```
+
+启用站点并重启服务：
+
+```sh
+sudo ln -s /etc/nginx/sites-available/kefutai /etc/nginx/sites-enabled/kefutai
+sudo nginx -t
+sudo systemctl enable --now mariadb php8.2-fpm nginx
+sudo systemctl reload nginx
+```
+
+若 PHP 版本不同，将 `php8.2-fpm` 和 socket 名称换成实际版本。为域名配置 HTTPS（例如使用 Certbot），公网只开放 443。不要通过明文 HTTP 传输后台密码或聊天数据；后台 `/admin` 也应限制给可信人员使用。
+
+### 6. 验证和备份
+
+打开 `https://chat.example.com/` 和 `https://chat.example.com/admin`，用后台密码登录并测试收发消息。定期备份数据库：
+
+```sh
+sudo install -d -m 700 /var/backups/kefutai
+mysqldump --single-transaction -h 127.0.0.1 -u kefutai -p kefutai \
+  > "/var/backups/kefutai/kefutai-$(date +%F).sql"
+```
+
+命令会提示输入数据库密码。请限制备份文件访问权限，不要把备份提交到 Git 或公开下载。
+
+## 从旧版数据迁移
+
+- 如果旧数据是 `data/data.json`，MySQL 数据库首次初始化时会自动导入；也可在 PHP-FPM 配置中设置 `env[LEGACY_DATA_FILE]` 指向 JSON 文件。迁移后先检查聊天记录，再归档旧文件。
+- 如果已按旧版说明运行 SQLite，可先导出 JSON，再让新 MySQL 实例导入：
+
+  ```sh
+  sudo apt install -y php-sqlite3
+  sudo install -d -o www-data -g www-data -m 750 /var/lib/kefutai
+  sudo php scripts/export-sqlite.php \
+    /旧项目路径/data/kefutai.sqlite \
+    /var/lib/kefutai/legacy-data.json
+  sudo chown www-data:www-data /var/lib/kefutai/legacy-data.json
+  sudo chmod 600 /var/lib/kefutai/legacy-data.json
+  ```
+
+  在 PHP-FPM 池配置中加入 `env[LEGACY_DATA_FILE] = /var/lib/kefutai/legacy-data.json`，然后重启 PHP-FPM。确认新数据库数据完整后再归档旧 SQLite 文件和 JSON 导出文件。导出文件含聊天记录及登录状态，务必限制访问。
+
+## 本地验证和测试
+
+运行服务需要 PHP 8.2+、`pdo_mysql`、`mbstring` 和 Composer。自动化测试使用 SQLite 作为临时测试数据库，需额外启用 `pdo_sqlite`；Linux/macOS 测试 SSE 时还需要 Node.js 20+：
+
+```sh
+composer install
+npm test
+```
+
+不要用 PHP 内置服务器处理公网流量；SSE 长连接应通过 Nginx/PHP-FPM 或 Apache 等并发运行环境提供。
+
+## 数据库与安全
+
+- 默认连接 `mysql:host=127.0.0.1;dbname=kefutai;charset=utf8mb4`，可用 `DB_DSN`、`DB_USER` 和 `DB_PASSWORD` 环境变量配置。
+- 旧 GitHub Pages 方案会公开聊天记录，且访客 Token 曾可能暴露在公开页面；不要用于真实客服数据。如曾设置 `VISITOR_TOKEN`，请立即在 GitHub 撤销。
+- 使用 HTTPS、强密码和专用最小权限数据库账号，限制后台访问并定期备份。

@@ -263,7 +263,7 @@ function renderSide() {
       <a id="visitorLink" target="_blank" rel="noopener noreferrer" style="word-break:break-all"></a>
       <img id="visitorQr" alt="访客链接二维码" style="background:white;width:100%;display:none" onerror="this.style.display='none';$('qrDownload').style.display='none';$('qrError').textContent='二维码生成失败，请检查链接或重新登录。'">
       <small id="qrError" style="color:#f77"></small>
-      <button onclick="copyVisitorLink()">复制网址</button><a id="qrDownload" download="客服二维码.png" style="display:none;color:#7fd4ff">保存二维码</a></div>`;
+      <button onclick="copyVisitorLink()">复制网址</button><a id="qrDownload" download="客服二维码.svg" style="display:none;color:#7fd4ff">保存二维码</a></div>`;
     generateLink();
   } else if (curTab === 'grp') {
     el.innerHTML = `<h4>访客分组（${S.groups.length}/50）</h4><small>每行一个分组；删除分组不会删除访客或聊天记录。</small><textarea id="gt" rows="8">${esc(S.groups.join('\n'))}</textarea><button class="pri" onclick="saveGroups()">保存分组</button>`;
