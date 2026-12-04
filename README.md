@@ -48,7 +48,7 @@ EXIT;
 
 ```sh
 sudo mkdir -p /var/www/kefutai
-sudo git clone https://github.com/anxin6678/kefutai.git /var/www/kefutai
+sudo git clone --branch fix/visitor-send-errors https://github.com/anxin6678/kefutai.git /var/www/kefutai
 cd /var/www/kefutai
 sudo composer install --no-dev --optimize-autoloader
 sudo chown -R root:root /var/www/kefutai
