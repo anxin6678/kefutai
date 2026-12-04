@@ -16,6 +16,16 @@ header{display:flex;align-items:center;gap:12px;padding:16px 24px;color:#fff;bac
 .pill{background:#0003;border:1px solid #fff4;border-radius:10px;padding:6px 12px;font-size:14px}
 .notice{display:flex;align-items:center;gap:8px;background:#6e7076;color:#fff;margin:12px;padding:10px 14px;border:1px solid #4a6fa8;border-radius:12px;font-size:12px}
 .notice b{flex:1;font-weight:400}.notice span{cursor:pointer;background:#222;border-radius:6px;padding:2px 8px}
+.notice button{flex:none;padding:7px 10px;border-radius:8px;font-size:12px}
+.notice .notice-close{border:0;background:transparent;color:#9c824e;padding:4px 8px}
+.reminder-status{margin:0 24px;color:#836b35;font-size:12px}
+.reminder-status[hidden]{display:none}
+.reply-alert{display:flex;align-items:center;gap:12px;margin:12px 24px 0;padding:12px 14px;border:1px solid #e8c66c;border-radius:12px;background:#fff8df;color:#654f1c}
+.reply-alert[hidden]{display:none}
+.reply-alert-content{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply-alert-actions{display:flex;flex:none;gap:8px}
+.reply-alert-actions button{padding:9px 12px;border-radius:8px;font-size:12px}
+.reply-alert-actions .dismiss{background:#e8eee8;color:#395343}
 #msgs{flex:1;overflow:auto;padding:16px 36px;background:linear-gradient(#f8f9ff,#fff)}
 .card{margin:12px auto 0;width:420px;max-width:calc(100% - 24px);background:#22262b;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px 18px}
 .row{display:flex;gap:8px;margin:12px 0;align-items:flex-end}
@@ -67,6 +77,11 @@ button:hover{background:#187b57}
   .pill{display:none}
   .notice{margin:8px 10px;padding:8px 10px;gap:6px;border-radius:9px;font-size:12px;line-height:1.45}
   .notice span[role="button"],.notice span[onclick]{flex:none;padding:6px}
+  .notice button{padding:7px 8px;font-size:11px}
+  .reminder-status{margin:0 12px}
+  .reply-alert{align-items:flex-start;gap:8px;margin:8px 10px 0;padding:10px;border-radius:10px}
+  .reply-alert-actions{flex-direction:column}
+  .reply-alert-actions button{padding:8px;font-size:11px}
   .card{display:none}
   #msgs{min-height:0;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .row{gap:6px;margin:10px 0}
@@ -87,8 +102,13 @@ button:hover{background:#187b57}
     <div><span class="brand">丰收云客服</span><span class="tag" id="tag"></span><div class="t" id="title"></div><div class="s" id="status"></div></div>
     <div class="grow"></div><div class="pill">丰收云客服 · 用心服务</div>
   </header>
-  <div class="notice" id="floatNotice"><span>📢</span><b>微信用户可点击右上角「···」，选择「浮窗」，方便下次返回。具体选项以微信显示为准。</b><span role="button" aria-label="关闭浮窗提示" tabindex="0" onclick="this.parentNode.style.display='none'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">✕</span></div>
+  <div class="notice" id="floatNotice"><span>📢</span><b>可按需将网页添加到微信浮窗，方便稍后返回；网络或浏览器切换仍可能中断连接。</b><button type="button" id="enableReminders">开启新消息提醒</button><button type="button" class="notice-close" aria-label="关闭提示" onclick="this.parentNode.style.display='none'">✕</button></div>
+  <div class="reminder-status" id="reminderStatus" role="status" aria-live="polite" hidden></div>
   <div class="notice" id="noticeBox"><span>📢</span><b id="notice"></b><span onclick="this.parentNode.style.display='none'">✕</span></div>
+  <div class="reply-alert" id="replyAlert" role="status" aria-live="polite" hidden>
+    <div class="reply-alert-content"><strong>客服有新回复</strong><div id="replyAlertText"></div></div>
+    <div class="reply-alert-actions"><button type="button" id="viewReply">查看回复</button><button type="button" class="dismiss" id="dismissReply">关闭</button></div>
+  </div>
   <div class="card" id="card"></div>
   <div id="msgs" role="log" aria-label="聊天消息" aria-live="polite"></div>
   <footer>
@@ -113,6 +133,119 @@ updateVisibleHeight();
 window.addEventListener('resize', updateVisibleHeight, { passive: true });
 window.visualViewport?.addEventListener('resize', updateVisibleHeight, { passive: true });
 let cfg = {};
+const reminderKey = 'kf_reminders_enabled';
+let remindersEnabled = localStorage.getItem(reminderKey) === 'true';
+let audioContext;
+let titleFlash;
+let titleFlashOn = false;
+const pageTitle = '丰收云客服';
+function updateReminderButton(message) {
+  $('enableReminders').textContent = remindersEnabled ? '关闭新消息提醒' : '开启新消息提醒';
+  $('reminderStatus').textContent = message || '';
+  $('reminderStatus').hidden = !message;
+}
+function playReminderSound() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!audioContext && AudioContext) audioContext = new AudioContext();
+  if (!audioContext || audioContext.state !== 'running') return;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.frequency.value = 880;
+  gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.35);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + 0.35);
+}
+function startTitleFlash() {
+  if (!titleFlash) {
+    titleFlash = window.setInterval(() => {
+      titleFlashOn = !titleFlashOn;
+      document.title = titleFlashOn ? '【新消息】客服已回复！' : (cfg.title || pageTitle);
+    }, 900);
+  }
+}
+function stopTitleFlash() {
+  if (titleFlash) window.clearInterval(titleFlash);
+  titleFlash = undefined;
+  titleFlashOn = false;
+  document.title = cfg.title || pageTitle;
+}
+function showReplyAlert(message) {
+  $('replyAlertText').textContent = message.text;
+  $('replyAlert').hidden = false;
+}
+function notifyAgentReply(message) {
+  showReplyAlert(message);
+  if (!remindersEnabled) return;
+  playReminderSound();
+  if (document.hidden && navigator.vibrate) navigator.vibrate([180, 80, 180]);
+  if (document.hidden) {
+    startTitleFlash();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const notification = new Notification('客服有新回复', { body: '点击返回客服页面查看。' });
+      notification.onclick = () => {
+        window.focus();
+        showReplyAlert(message);
+        window.setTimeout(scrollToLatestReply, 100);
+        notification.close();
+      };
+    }
+  }
+}
+function scrollToLatestReply() {
+  const rows = $('msgs').querySelectorAll('.row.agent-message');
+  const row = rows[rows.length - 1];
+  if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+updateReminderButton();
+if (remindersEnabled && 'Notification' in window && Notification.permission !== 'granted') {
+  updateReminderButton('浏览器通知当前不可用；页内提醒仍会显示。');
+}
+$('enableReminders').onclick = async () => {
+  if (remindersEnabled) {
+    remindersEnabled = false;
+    localStorage.setItem(reminderKey, 'false');
+    updateReminderButton('已关闭通知、提示音和震动提醒。');
+    return;
+  }
+  remindersEnabled = true;
+  localStorage.setItem(reminderKey, 'true');
+  if ('Notification' in window && Notification.permission === 'default') {
+    try {
+      const permission = await Notification.requestPermission();
+      updateReminderButton(permission === 'granted'
+        ? '新消息提醒已开启；通知、提示音和震动能力取决于浏览器及设备设置。'
+        : '浏览器通知未授权；页内提醒、提示音和设备支持时的震动仍会生效。');
+    } catch (error) {
+      console.error('请求浏览器通知权限失败', error);
+      updateReminderButton('未能请求浏览器通知权限；页内提醒、提示音仍会生效。');
+    }
+  } else {
+    updateReminderButton('新消息提醒已开启；通知、提示音和震动能力取决于浏览器及设备设置。');
+  }
+  if (window.AudioContext || window.webkitAudioContext) {
+    try {
+      if (!audioContext || audioContext.state === 'closed') {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioContext.state === 'suspended') await audioContext.resume();
+    } catch (error) {
+      console.error('启用提示音失败', error);
+      updateReminderButton('提示音未能启用；页内提醒和已授权的浏览器通知仍会生效。');
+    }
+  }
+};
+$('dismissReply').onclick = () => { $('replyAlert').hidden = true; };
+$('viewReply').onclick = () => {
+  scrollToLatestReply();
+  $('replyAlert').hidden = true;
+};
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) stopTitleFlash();
+});
 function applyCfg(c) {
   cfg = c;
   document.title = c.title;
@@ -139,7 +272,7 @@ function addMsg(m) {
   const box = $('msgs');
   if (m.from === 'system') { const d = document.createElement('div'); d.className = 'sys'; d.textContent = m.text; box.append(d); }
   else {
-    const row = document.createElement('div'); row.className = 'row' + (m.from === 'visitor' ? ' me' : '');
+    const row = document.createElement('div'); row.className = 'row' + (m.from === 'visitor' ? ' me' : '') + (m.from === 'agent' ? ' agent-message' : '');
     const w = document.createElement('div'); w.className = 'bubwrap';
     if (m.from === 'agent') { const b = document.createElement('span'); b.className = 'badge'; b.textContent = cfg.badge; w.append(b); }
     const bub = document.createElement('div'); bub.className = 'bub'; linkify(bub, m.text);
@@ -152,7 +285,11 @@ function addMsg(m) {
 const es = new EventSource('/api/visitor/events?sid=' + encodeURIComponent(sid));
 es.addEventListener('init', (e) => { const d = JSON.parse(e.data); applyCfg(d.config); $('msgs').innerHTML = ''; d.messages.forEach(addMsg); });
 es.addEventListener('config', (e) => applyCfg(JSON.parse(e.data)));
-es.addEventListener('message', (e) => addMsg(JSON.parse(e.data)));
+es.addEventListener('message', (e) => {
+  const message = JSON.parse(e.data);
+  addMsg(message);
+  if (message.from === 'agent') notifyAgentReply(message);
+});
 es.addEventListener('deleted', () => { localStorage.removeItem('kf_sid'); location.reload(); });
 let sending = false;
 async function send() {
