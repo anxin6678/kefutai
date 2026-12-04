@@ -20,12 +20,22 @@ header{display:flex;align-items:center;gap:12px;padding:16px 24px;color:#fff;bac
 .notice .notice-close{border:0;background:transparent;color:#9c824e;padding:4px 8px}
 .reminder-status{margin:0 24px;color:#836b35;font-size:12px}
 .reminder-status[hidden]{display:none}
-.reply-alert{display:flex;align-items:center;gap:12px;margin:12px 24px 0;padding:12px 14px;border:1px solid #e8c66c;border-radius:12px;background:#fff8df;color:#654f1c}
-.reply-alert[hidden]{display:none}
-.reply-alert-content{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.welcome-dialog,.reply-alert{width:min(92vw,520px);max-height:85dvh;padding:24px;border:1px solid #dce9df;border-radius:20px;background:#fff;color:#253c30;box-shadow:0 24px 80px #102e1d55}
+dialog:not([open]){display:none}
+.welcome-dialog::backdrop,.reply-alert::backdrop{background:#173b2dcc}
+.welcome-dialog h2,.reply-alert h2{margin:0 0 12px;color:#173b2b;font-size:21px}
+.welcome-dialog p,.welcome-dialog li{line-height:1.6}
+.welcome-dialog ul{padding-left:22px}
+.welcome-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.welcome-actions button,.reply-alert-actions button{padding:10px 14px;border-radius:10px;font-size:14px}
+.welcome-actions .secondary,.reply-alert-actions .dismiss{background:#e8eee8;color:#395343}
+.reply-alert{width:min(100vw,760px);max-width:100vw;max-height:100dvh;height:100dvh;margin:0;padding:clamp(20px,6vw,64px);border:0;border-radius:0;background:#fff8df;color:#654f1c;display:grid;align-content:center;gap:18px}
+.reply-alert[open]{display:grid}
+.reply-alert-content{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(18px,3vw,26px);line-height:1.6}
+.reply-alert h2{font-size:clamp(26px,5vw,40px)}
 .reply-alert-actions{display:flex;flex:none;gap:8px}
-.reply-alert-actions button{padding:9px 12px;border-radius:8px;font-size:12px}
-.reply-alert-actions .dismiss{background:#e8eee8;color:#395343}
+.reply-alert-actions button{min-height:50px}
+.reply-alert-actions #viewReply{min-height:60px;padding:14px 22px;font-size:18px}
 #msgs{flex:1;overflow:auto;padding:16px 36px;background:linear-gradient(#f8f9ff,#fff)}
 .card{margin:12px auto 0;width:420px;max-width:calc(100% - 24px);background:#22262b;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px 18px}
 .row{display:flex;gap:8px;margin:12px 0;align-items:flex-end}
@@ -79,9 +89,10 @@ button:hover{background:#187b57}
   .notice span[role="button"],.notice span[onclick]{flex:none;padding:6px}
   .notice button{padding:7px 8px;font-size:11px}
   .reminder-status{margin:0 12px}
-  .reply-alert{align-items:flex-start;gap:8px;margin:8px 10px 0;padding:10px;border-radius:10px}
+  .welcome-dialog{padding:20px}
+  .welcome-actions{flex-direction:column}
+  .reply-alert{padding:24px}
   .reply-alert-actions{flex-direction:column}
-  .reply-alert-actions button{padding:8px;font-size:11px}
   .card{display:none}
   #msgs{min-height:0;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .row{gap:6px;margin:10px 0}
@@ -96,6 +107,17 @@ button:hover{background:#187b57}
 </style>
 </head>
 <body>
+<dialog class="welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle">
+  <h2 id="welcomeTitle">开始咨询前的小提示</h2>
+  <ul>
+    <li>微信内可点右上角「···」并手动选择「浮窗」，方便稍后返回；网页无法替你操作微信，浮窗也不保证网络连接始终不中断。</li>
+    <li>点击“开启提醒并开始咨询”可尝试启用提示音及浏览器通知；是否能后台提醒取决于浏览器、微信和设备设置。</li>
+  </ul>
+  <div class="welcome-actions">
+    <button type="button" class="secondary" id="continueWithoutReminders">暂不启用，进入咨询</button>
+    <button type="button" id="enableRemindersAndContinue">开启提醒并开始咨询</button>
+  </div>
+</dialog>
 <div class="app">
   <header>
     <div class="av" id="av"></div>
@@ -105,16 +127,16 @@ button:hover{background:#187b57}
   <div class="notice" id="floatNotice"><span>📢</span><b>可按需将网页添加到微信浮窗，方便稍后返回；网络或浏览器切换仍可能中断连接。</b><button type="button" id="enableReminders">开启新消息提醒</button><button type="button" class="notice-close" aria-label="关闭提示" onclick="this.parentNode.style.display='none'">✕</button></div>
   <div class="reminder-status" id="reminderStatus" role="status" aria-live="polite" hidden></div>
   <div class="notice" id="noticeBox"><span>📢</span><b id="notice"></b><span onclick="this.parentNode.style.display='none'">✕</span></div>
-  <div class="reply-alert" id="replyAlert" role="status" aria-live="polite" hidden>
-    <div class="reply-alert-content"><strong>客服有新回复</strong><div id="replyAlertText"></div></div>
-    <div class="reply-alert-actions"><button type="button" id="viewReply">查看回复</button><button type="button" class="dismiss" id="dismissReply">关闭</button></div>
-  </div>
   <div class="card" id="card"></div>
   <div id="msgs" role="log" aria-label="聊天消息" aria-live="polite"></div>
   <footer>
     <div class="in"><textarea id="ta" placeholder="请输入需要咨询的内容"></textarea><button id="btn">发送</button></div>
   </footer>
 </div>
+<dialog class="reply-alert" id="replyAlert" aria-labelledby="replyAlertTitle">
+  <div class="reply-alert-content"><h2 id="replyAlertTitle">客服有新回复</h2><div id="replyAlertText"></div></div>
+  <div class="reply-alert-actions"><button type="button" id="viewReply" autofocus>立即查看</button><button type="button" class="dismiss" id="dismissReply">关闭</button></div>
+</dialog>
 <script>
 let sid = localStorage.getItem('kf_sid');
 if (!/^[a-f0-9]{64}$/.test(sid || '')) {
@@ -174,15 +196,15 @@ function stopTitleFlash() {
 }
 function showReplyAlert(message) {
   $('replyAlertText').textContent = message.text;
-  $('replyAlert').hidden = false;
+  if (!$('replyAlert').open) $('replyAlert').showModal();
 }
 function notifyAgentReply(message) {
   showReplyAlert(message);
+  startTitleFlash();
   if (!remindersEnabled) return;
   playReminderSound();
   if (document.hidden && navigator.vibrate) navigator.vibrate([180, 80, 180]);
   if (document.hidden) {
-    startTitleFlash();
     if ('Notification' in window && Notification.permission === 'granted') {
       const notification = new Notification('客服有新回复', { body: '点击返回客服页面查看。' });
       notification.onclick = () => {
@@ -204,6 +226,38 @@ updateReminderButton();
 if (remindersEnabled && 'Notification' in window && Notification.permission !== 'granted') {
   updateReminderButton('浏览器通知当前不可用；页内提醒仍会显示。');
 }
+async function enableRemindersFromGesture() {
+  remindersEnabled = true;
+  localStorage.setItem(reminderKey, 'true');
+  let audioReady = false;
+  if (window.AudioContext || window.webkitAudioContext) {
+    try {
+      if (!audioContext || audioContext.state === 'closed') {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioContext.state === 'suspended') await audioContext.resume();
+      audioReady = audioContext.state === 'running';
+    } catch (error) {
+      console.error('启用提示音失败', error);
+    }
+  }
+  if ('Notification' in window && Notification.permission === 'default') {
+    try {
+      const permission = await Notification.requestPermission();
+      updateReminderButton(permission === 'granted'
+        ? (audioReady ? '提醒已开启；后台效果取决于浏览器和设备设置。' : '通知已授权，但提示音未能启用；请检查浏览器和设备设置。')
+        : (audioReady ? '提示音已开启；浏览器通知未授权，页内提醒仍可用。' : '通知未授权且提示音未能启用；页内提醒仍可用。'));
+    } catch (error) {
+      console.error('请求浏览器通知权限失败', error);
+      updateReminderButton(audioReady ? '提示音已开启；浏览器通知权限请求失败。' : '通知权限请求失败且提示音未能启用；页内提醒仍可用。');
+    }
+  } else {
+    updateReminderButton(audioReady
+      ? '提醒已开启；通知、提示音和震动能力取决于浏览器及设备设置。'
+      : '提示音未能启用；页内提醒和已授权的浏览器通知仍可用。');
+  }
+  $('welcomeDialog').close();
+}
 $('enableReminders').onclick = async () => {
   if (remindersEnabled) {
     remindersEnabled = false;
@@ -211,40 +265,22 @@ $('enableReminders').onclick = async () => {
     updateReminderButton('已关闭通知、提示音和震动提醒。');
     return;
   }
-  remindersEnabled = true;
-  localStorage.setItem(reminderKey, 'true');
-  if ('Notification' in window && Notification.permission === 'default') {
-    try {
-      const permission = await Notification.requestPermission();
-      updateReminderButton(permission === 'granted'
-        ? '新消息提醒已开启；通知、提示音和震动能力取决于浏览器及设备设置。'
-        : '浏览器通知未授权；页内提醒、提示音和设备支持时的震动仍会生效。');
-    } catch (error) {
-      console.error('请求浏览器通知权限失败', error);
-      updateReminderButton('未能请求浏览器通知权限；页内提醒、提示音仍会生效。');
-    }
-  } else {
-    updateReminderButton('新消息提醒已开启；通知、提示音和震动能力取决于浏览器及设备设置。');
-  }
-  if (window.AudioContext || window.webkitAudioContext) {
-    try {
-      if (!audioContext || audioContext.state === 'closed') {
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioContext.state === 'suspended') await audioContext.resume();
-    } catch (error) {
-      console.error('启用提示音失败', error);
-      updateReminderButton('提示音未能启用；页内提醒和已授权的浏览器通知仍会生效。');
-    }
-  }
+  await enableRemindersFromGesture();
 };
-$('dismissReply').onclick = () => { $('replyAlert').hidden = true; };
+$('enableRemindersAndContinue').onclick = enableRemindersFromGesture;
+$('continueWithoutReminders').onclick = () => $('welcomeDialog').close();
+$('welcomeDialog').showModal();
+$('dismissReply').onclick = () => {
+  $('replyAlert').close();
+  stopTitleFlash();
+};
 $('viewReply').onclick = () => {
   scrollToLatestReply();
-  $('replyAlert').hidden = true;
+  $('replyAlert').close();
+  stopTitleFlash();
 };
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) stopTitleFlash();
+  if (!document.hidden && titleFlash && !$('replyAlert').open) stopTitleFlash();
 });
 function applyCfg(c) {
   cfg = c;
