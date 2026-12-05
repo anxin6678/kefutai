@@ -63,14 +63,57 @@ const json = (body, extraHeaders = {}) => ({
   body: JSON.stringify(body),
 });
 
+test('admin can save a name and uploaded avatar, including across export and import', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-avatar-'));
+  const file = path.join(dir, 'data.sqlite');
+  const exportFile = path.join(dir, 'export.json');
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex');
+  let server;
+  try {
+    server = await start(file);
+    const configUrl = server.url + '/api/admin/config';
+    assert.equal((await fetch(configUrl, { ...json({ badge: '客服小李' }), method: 'PUT' })).status, 401);
+    const login = await fetch(server.url + '/api/admin/login', json({ password }));
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const update = (body) => fetch(configUrl, { ...json(body, { Cookie: cookie }), method: 'PUT' });
+    assert.equal((await update({ avatarUpload: Buffer.from('not an image').toString('base64') })).status, 400);
+    assert.equal((await update({ avatarUpload: Buffer.alloc(512 * 1024 + 1).toString('base64') })).status, 400);
+    const saved = await update({ badge: '客服小李', avatarUpload: png.toString('base64') });
+    assert.equal(saved.status, 200);
+    const config = await saved.json();
+    assert.equal(config.badge, '客服小李');
+    assert.match(config.avatar, /^\/api\/avatar\?v=[a-f0-9]{64}$/);
+    assert.deepEqual(Buffer.from(await (await fetch(server.url + config.avatar)).arrayBuffer()), png);
+    assert.equal((await (await fetch(server.url + '/api/config')).json()).badge, '客服小李');
+    execFileSync('php', [path.join(root, 'scripts', 'export-sqlite.php'), file, exportFile]);
+    await stop(server.child);
+    server = await start(path.join(dir, 'imported.sqlite'), '127.0.0.1', exportFile);
+    assert.deepEqual(Buffer.from(await (await fetch(server.url + config.avatar)).arrayBuffer()), png);
+    const importedLogin = await fetch(server.url + '/api/admin/login', json({ password }));
+    const importedCookie = importedLogin.headers.get('set-cookie').split(';')[0];
+    const reset = await fetch(server.url + '/api/admin/config', { ...json({ avatar: '' }, { Cookie: importedCookie }), method: 'PUT' });
+    assert.equal((await reset.json()).avatar, '');
+    assert.equal((await fetch(server.url + '/api/avatar')).status, 404);
+  } finally {
+    if (server) await stop(server.child);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('visitor and admin exchange messages and retain data after restart', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
   const file = path.join(dir, 'data.sqlite');
   let server;
   const abort = new AbortController();
+  const adminAbort = new AbortController();
   try {
     server = await start(file);
     const url = server.url;
+    const reminder = await fetch(url + '/new-message.mp3');
+    assert.equal(reminder.status, 200);
+    assert.match(reminder.headers.get('content-type'), /audio\/mpeg/);
+    const audio = Buffer.from(await reminder.arrayBuffer());
+    assert.deepEqual(audio, await readFile(path.join(root, 'public', 'new-message.mp3')));
     assert.equal((await fetch(url + '/api/admin/state')).status, 401);
     assert.equal((await fetch(url + '/api/admin/login', json({ password: 'wrong' }))).status, 401);
     const login = await fetch(url + '/api/admin/login', json({ password }));
@@ -95,8 +138,24 @@ test('visitor and admin exchange messages and retain data after restart', async 
     const state = await (await fetch(url + '/api/admin/state', { headers: { Cookie: cookie } })).json();
     assert.equal(state.sessions.length, 1);
     assert.equal(state.sessions[0].last.text, '访客消息');
+    const adminStream = await fetch(url + '/api/admin/events', { headers: { Cookie: cookie }, signal: adminAbort.signal });
+    const adminReader = adminStream.body.getReader();
+    let adminReceived = new TextDecoder().decode((await adminReader.read()).value);
     const reply = json({ text: '客服回复' }, { Cookie: cookie });
-    assert.equal((await fetch(url + `/api/admin/session/${sid}/reply`, reply)).status, 200);
+    const replyResponse = await fetch(url + `/api/admin/session/${sid}/reply`, reply);
+    assert.equal(replyResponse.status, 200);
+    const sent = await replyResponse.json();
+    assert.equal(sent.message.text, '客服回复');
+    assert.equal(sent.position, 2);
+    assert.equal(sent.session.last.text, '客服回复');
+    while (!adminReceived.includes('客服回复')) {
+      const chunk = await adminReader.read();
+      assert.equal(chunk.done, false);
+      adminReceived += new TextDecoder().decode(chunk.value);
+    }
+    const event = JSON.parse(adminReceived.match(/event: message\ndata: ([^\n]+)/)[1]);
+    assert.equal(event.position, sent.position);
+    assert.deepEqual(event.message, sent.message);
     while (!received.includes('客服回复')) {
       const chunk = await reader.read();
       assert.equal(chunk.done, false);
@@ -108,6 +167,7 @@ test('visitor and admin exchange messages and retain data after restart', async 
     const exported = JSON.parse(await readFile(exportFile, 'utf8'));
     assert.deepEqual(exported.sessions[sid].messages.slice(-2).map((message) => message.text), ['访客消息', '客服回复']);
     abort.abort();
+    adminAbort.abort();
     await stop(server.child);
     server = await start(file);
     const secondLogin = await fetch(server.url + '/api/admin/login', json({ password }));
@@ -117,6 +177,124 @@ test('visitor and admin exchange messages and retain data after restart', async 
     const logout = await fetch(server.url + '/api/admin/logout', { method: 'POST', headers: { Cookie: secondCookie } });
     assert.equal(logout.status, 200);
     assert.equal((await fetch(server.url + '/api/admin/state', { headers: { Cookie: secondCookie } })).status, 401);
+  } finally {
+    abort.abort();
+    adminAbort.abort();
+    if (server) await stop(server.child);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('complaints appear as unread messages and persist without triggering auto replies', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
+  const file = path.join(dir, 'data.sqlite');
+  const complaintSid = randomBytes(32).toString('hex');
+  let server;
+  const abort = new AbortController();
+  try {
+    server = await start(file);
+    const stream = await fetch(server.url + '/api/visitor/events?sid=' + complaintSid, { signal: abort.signal });
+    const reader = stream.body.getReader();
+    let received = '';
+    while (!received.includes('event: init')) received += new TextDecoder().decode((await reader.read()).value);
+    const login = await fetch(server.url + '/api/admin/login', json({ password }));
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(server.url + '/api/admin/auto', {
+      ...json({ enabled: true, fallback: true, defaults: ['自动回复'], rules: [] }, { Cookie: cookie }),
+      method: 'PUT',
+    })).status, 200);
+    const url = server.url + '/api/visitor/complaint';
+    assert.equal((await fetch(url, json({ sid: complaintSid, text: '   ' }))).status, 400);
+    assert.equal((await fetch(url, json({ sid: complaintSid, text: '字'.repeat(2001) }))).status, 400);
+    assert.equal((await fetch(url, json({ sid: randomBytes(32).toString('hex'), text: '投诉' }))).status, 400);
+    assert.equal((await fetch(url, json({ sid: complaintSid, text: '物流问题' }, { Origin: 'https://other.invalid' }))).status, 403);
+    assert.equal((await fetch(url, json({ sid: complaintSid, text: '物流问题' }))).status, 200);
+    while (!received.includes('物流问题')) received += new TextDecoder().decode((await reader.read()).value);
+    const state = await (await fetch(server.url + '/api/admin/state', { headers: { Cookie: cookie } })).json();
+    assert.equal(state.sessions[0].last.text, '【投诉】\n物流问题');
+    assert.equal(state.sessions[0].unread, 1);
+    const session = await (await fetch(server.url + `/api/admin/session/${complaintSid}`, { headers: { Cookie: cookie } })).json();
+    assert.equal(session.messages.at(-1).text, '【投诉】\n物流问题');
+    assert.equal(session.messages.some((message) => message.text === '自动回复'), false);
+    abort.abort();
+    await stop(server.child);
+    server = await start(file);
+    const nextLogin = await fetch(server.url + '/api/admin/login', json({ password }));
+    const nextCookie = nextLogin.headers.get('set-cookie').split(';')[0];
+    const restored = await (await fetch(server.url + `/api/admin/session/${complaintSid}`, { headers: { Cookie: nextCookie } })).json();
+    assert.equal(restored.messages.at(-1).text, '【投诉】\n物流问题');
+  } finally {
+    abort.abort();
+    if (server) await stop(server.child);
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('visitor and admin exchange protected media and preserve it in exports', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'kefutai-test-'));
+  const file = path.join(dir, 'data.sqlite');
+  const exportFile = path.join(dir, 'export.json');
+  const mediaSid = randomBytes(32).toString('hex');
+  const otherSid = randomBytes(32).toString('hex');
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex');
+  const mp4 = Buffer.from('000000186674797069736f6d0000020069736f6d69736f32', 'hex');
+  const binary = (body, headers = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream', ...headers }, body });
+  let server;
+  const abort = new AbortController();
+  try {
+    server = await start(file);
+    const stream = await fetch(server.url + '/api/visitor/events?sid=' + mediaSid, { signal: abort.signal });
+    const reader = stream.body.getReader();
+    let received = '';
+    while (!received.includes('event: init')) received += new TextDecoder().decode((await reader.read()).value);
+    const login = await fetch(server.url + '/api/admin/login', json({ password }));
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const visitorUrl = server.url + '/api/visitor/media?sid=' + mediaSid;
+    const adminUrl = server.url + `/api/admin/session/${mediaSid}/media`;
+    assert.equal((await fetch(visitorUrl, binary(Buffer.from('<html>bad</html>')))).status, 415);
+    assert.equal((await fetch(visitorUrl, binary(Buffer.alloc(10 * 1024 * 1024 + 1)))).status, 413);
+    assert.equal((await fetch(adminUrl, binary(png))).status, 401);
+    assert.equal((await fetch(visitorUrl, binary(png, { Origin: 'https://other.invalid' }))).status, 403);
+    assert.equal((await fetch(visitorUrl, binary(png))).status, 200);
+    assert.equal((await fetch(adminUrl, binary(mp4, { Cookie: cookie }))).status, 200);
+    while (!received.includes('"kind":"video"')) received += new TextDecoder().decode((await reader.read()).value);
+    const session = await (await fetch(server.url + `/api/admin/session/${mediaSid}`, { headers: { Cookie: cookie } })).json();
+    const [image, video] = session.messages.slice(-2);
+    assert.equal(image.media.kind, 'image');
+    assert.equal(video.media.kind, 'video');
+    const imageUrl = server.url + '/api/media/' + image.media.id;
+    assert.equal((await fetch(imageUrl)).status, 404);
+    assert.equal((await fetch(imageUrl + '?sid=' + otherSid)).status, 404);
+    const imageResponse = await fetch(imageUrl + '?sid=' + mediaSid);
+    assert.equal(imageResponse.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()), png);
+    const range = await fetch(server.url + '/api/media/' + video.media.id, { headers: { Cookie: cookie, Range: 'bytes=2-6' } });
+    assert.equal(range.status, 206);
+    assert.equal(range.headers.get('content-range'), `bytes 2-6/${mp4.length}`);
+    assert.deepEqual(Buffer.from(await range.arrayBuffer()), mp4.subarray(2, 7));
+    assert.equal((await fetch(imageUrl + '?sid=' + mediaSid, { headers: { Range: 'bytes=9999-' } })).status, 416);
+    const largestImage = Buffer.alloc(10 * 1024 * 1024);
+    png.copy(largestImage);
+    const largestResponse = await fetch(visitorUrl, binary(largestImage));
+    assert.equal(largestResponse.status, 200, await largestResponse.text());
+    execFileSync('php', [path.join(root, 'scripts', 'export-sqlite.php'), file, exportFile]);
+    abort.abort();
+    await stop(server.child);
+    server = await start(path.join(dir, 'imported.sqlite'), '127.0.0.1', exportFile);
+    const imported = await fetch(server.url + '/api/media/' + image.media.id + '?sid=' + mediaSid);
+    assert.equal(imported.status, 200);
+    assert.deepEqual(Buffer.from(await imported.arrayBuffer()), png);
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await fetch(server.url + '/api/visitor/media?sid=' + mediaSid, binary(largestImage))).status, 200);
+    }
+    const remaining = Buffer.alloc(10 * 1024 * 1024 - png.length - mp4.length);
+    png.copy(remaining);
+    assert.equal((await fetch(server.url + '/api/visitor/media?sid=' + mediaSid, binary(remaining))).status, 200);
+    assert.equal((await fetch(server.url + '/api/visitor/media?sid=' + mediaSid, binary(png))).status, 413);
+    const importedLogin = await fetch(server.url + '/api/admin/login', json({ password }));
+    const importedCookie = importedLogin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(server.url + `/api/admin/session/${mediaSid}`, { method: 'DELETE', headers: { Cookie: importedCookie, 'Content-Type': 'application/json' } })).status, 200);
+    assert.equal((await fetch(server.url + '/api/media/' + image.media.id + '?sid=' + mediaSid)).status, 404);
   } finally {
     abort.abort();
     if (server) await stop(server.child);

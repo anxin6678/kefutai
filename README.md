@@ -1,6 +1,16 @@
 # 丰收云客服 · PHP + MySQL
 
-访客打开 `/` 时会看到使用提示，可选择开启新消息提醒后开始咨询，也可跳过。访客可按需在微信中手动添加浮窗；客服回复时页面标题会闪烁，并显示可关闭的全屏页面提醒。浏览器通知、提示音和设备支持时的震动需用户主动开启，实际后台提醒受浏览器权限、微信、设备设置和连接状态影响；网页不能替用户切换微信浮窗，也不能锁定设备或强制进入浏览器全屏。不支持语音、视频或附件。后端使用 PHP，MySQL/MariaDB 保存设置、会话和消息。此版本适合单机、小规模使用，尚未经过生产安全审计。
+访客打开 `/` 时会看到使用提示，可点击开启新消息提醒后开始咨询；即使浏览器通知权限未获授权，仍可进入咨询并使用页内提醒。跳过提醒按钮默认不可见，位于弹窗右上角，键盘聚焦时显示。提醒开启后，关闭提醒按钮默认透明，位于页面提示栏的关闭提示按钮左侧，键盘聚焦时显示；关闭提醒后可重新开启。访客可按需在微信中手动添加浮窗；客服回复时页面标题会闪烁，并显示可关闭的非全屏页面提醒。浏览器通知、提示音和设备支持时的震动需用户主动开启，实际后台提醒受浏览器权限、微信、设备设置和连接状态影响；网页不能替用户切换微信浮窗，也不能锁定设备或强制进入浏览器全屏。访客和客服均可发送图片和视频文件，不支持语音消息及实时通话。后端使用 PHP，MySQL/MariaDB 保存设置、会话、消息和媒体。此版本适合单机、小规模使用，尚未经过生产安全审计。
+
+图片支持 JPEG、PNG、GIF、WebP；视频支持 MP4、WebM、MOV（实际播放取决于浏览器支持的编码）。单个文件最大 10 MiB，每个会话媒体总量最大 50 MiB；删除会话会同时删除其媒体。媒体保存在数据库中，备份数据库时请考虑额外空间并限制备份访问。访客凭会话标识访问本会话的媒体，不要分享访客会话标识；接口 URL 包含会话标识，需限制服务器访问日志的读取权限和保留期限。
+
+微信 H5 访客可使用“发送照片”和“发送视频”调用手机的文件选择界面。请通过 HTTPS 访问，并在实际使用的微信和手机上验证；可选择的文件、视频内联播放及编码支持由微信和系统决定。HEIC/HEIF 等不在支持列表内的图片需先转换为 JPEG 或 PNG。
+
+开启提醒后，客服新回复会播放本地提示音，不调用外部语音服务；播放仍受微信、浏览器、设备音量和后台运行限制。
+
+访客可点击“我要投诉”提交最多 2000 字的投诉；投诉以标有“【投诉】”的消息保存在当前会话，客服可在后台会话列表和聊天记录中查看并回复。投诉不触发自动回复，也不单独创建投诉工单或处理状态。
+
+后台点击“头像和名字”或“用户端设置”，可修改聊天消息上的客服名字和访客页面顶部头像；头像可上传最大 512 KB 的 JPEG、PNG、GIF、WebP 图片，也可填写图片 URL，保存后对访客生效。页面标题可单独设置；头像和名字为全站共用，修改后已有聊天记录也显示当前名字。
 
 ## Debian 12 部署（Nginx + PHP-FPM + MariaDB）
 
@@ -11,13 +21,13 @@ sudo apt update
 sudo apt install -y nginx mariadb-server php-fpm php-mysql php-mbstring php-xml composer git
 ```
 
-确认 PHP 的 PDO MySQL 驱动已启用：
+确认 PHP 的 PDO MySQL、fileinfo 驱动和 mbstring 扩展已启用：
 
 ```sh
-php -m | grep -E 'PDO|pdo_mysql|mbstring'
+php -m | grep -E 'PDO|pdo_mysql|mbstring|fileinfo'
 ```
 
-输出应包含 `PDO`、`pdo_mysql` 和 `mbstring`。若 CLI 与 FPM 的 PHP 版本不同，请确认 FPM 使用的版本也启用了 `pdo_mysql`。
+输出应包含 `PDO`、`pdo_mysql`、`mbstring` 和 `fileinfo`。若 CLI 与 FPM 的 PHP 版本不同，请确认 FPM 使用的版本也启用了这些扩展。
 
 ### 2. 创建数据库和专用账号
 
@@ -104,6 +114,7 @@ server {
     }
 
     location /api/ {
+        client_max_body_size 11m;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root/index.php;
         fastcgi_param SCRIPT_NAME /index.php;
@@ -168,10 +179,11 @@ mysqldump --single-transaction -h 127.0.0.1 -u kefutai -p kefutai \
   ```
 
   在 PHP-FPM 池配置中加入 `env[LEGACY_DATA_FILE] = /var/lib/kefutai/legacy-data.json`，然后重启 PHP-FPM。确认新数据库数据完整后再归档旧 SQLite 文件和 JSON 导出文件。导出文件含聊天记录及登录状态，务必限制访问。
+  导出文件也包含媒体（以 Base64 编码），会比原始媒体更大；导出及首次导入会在内存中处理整个文件，数据较多时需为 CLI 和 PHP-FPM 分别配置足够的 `memory_limit`。
 
 ## 本地验证和测试
 
-运行服务需要 PHP 8.2+、`pdo_mysql`、`mbstring` 和 Composer。自动化测试使用 SQLite 作为临时测试数据库，需额外启用 `pdo_sqlite`；Linux/macOS 测试 SSE 时还需要 Node.js 20+：
+运行服务需要 PHP 8.2+、`pdo_mysql`、`mbstring`、`fileinfo` 和 Composer。自动化测试使用 SQLite 作为临时测试数据库，需额外启用 `pdo_sqlite`；Linux/macOS 测试 SSE 时还需要 Node.js 20+：
 
 ```sh
 composer install

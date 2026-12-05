@@ -44,6 +44,9 @@ try {
         'loginBlockedUntil' => $settings['loginBlockedUntil'] ?? 0,
         'sessions' => [],
     ];
+    if (isset($settings['__avatar'])) {
+        $data['avatarData'] = $settings['__avatar'];
+    }
     foreach ($pdo->query('SELECT id, name, group_name, created, updated, unread, ended FROM sessions') as $row) {
         $sid = $row['id'];
         $data['sessions'][$sid] = [
@@ -63,6 +66,23 @@ try {
                 'from' => $row['sender'],
                 'text' => $row['text'],
                 't' => (int) $row['created'],
+            ];
+        }
+    }
+    $hasMedia = $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'media'")->fetchColumn();
+    if ($hasMedia) {
+        $data['media'] = [];
+        foreach ($pdo->query('SELECT id, session_id, position, mime, content FROM media') as $row) {
+            $content = is_resource($row['content']) ? stream_get_contents($row['content']) : $row['content'];
+            if (!is_string($content)) {
+                throw new RuntimeException('无法读取媒体数据。');
+            }
+            $data['media'][] = [
+                'id' => $row['id'],
+                'session_id' => $row['session_id'],
+                'position' => (int) $row['position'],
+                'mime' => $row['mime'],
+                'content' => base64_encode($content),
             ];
         }
     }

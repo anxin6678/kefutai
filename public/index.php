@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 const SESSION_ID_PATTERN = '/^[a-f0-9]{64}$/';
+const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+const MEDIA_SESSION_MAX_BYTES = 50 * 1024 * 1024;
+const AVATAR_MAX_BYTES = 512 * 1024;
 
 $root = dirname(__DIR__);
 $databaseDsn = getenv('DB_DSN') ?: 'mysql:host=127.0.0.1;dbname=kefutai;charset=utf8mb4';
@@ -98,6 +101,14 @@ function database(): PDO
             session_id TEXT PRIMARY KEY,
             expires_at INTEGER NOT NULL
         )');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS media (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            mime TEXT NOT NULL,
+            content BLOB NOT NULL,
+            UNIQUE(session_id, position)
+        )');
         $pdo->exec("INSERT OR IGNORE INTO app_settings (setting_key, value) VALUES ('__write_lock', '1')");
     } else {
         $pdo->exec("CREATE TABLE IF NOT EXISTS app_settings (
@@ -127,6 +138,15 @@ function database(): PDO
             session_id VARCHAR(64) PRIMARY KEY,
             expires_at BIGINT NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS media (
+            id VARCHAR(64) PRIMARY KEY,
+            session_id VARCHAR(64) NOT NULL,
+            position INT NOT NULL,
+            mime VARCHAR(100) NOT NULL,
+            content MEDIUMBLOB NOT NULL,
+            UNIQUE KEY media_session_position (session_id, position),
+            CONSTRAINT media_session_fk FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $pdo->exec("INSERT IGNORE INTO app_settings (setting_key, value) VALUES ('__write_lock', '1')");
     }
 
@@ -145,6 +165,31 @@ function database(): PDO
             $db = array_merge(defaults(), $saved);
             $pdo->beginTransaction();
             saveDb();
+            if (isset($saved['avatarData'])) {
+                if (!is_string($saved['avatarData']) || !validAvatar($saved['avatarData'])) {
+                    throw new RuntimeException('旧版头像数据格式无效。');
+                }
+                saveAvatar($saved['avatarData']);
+            }
+            if (isset($saved['media']) && !is_array($saved['media'])) {
+                throw new RuntimeException('旧版媒体数据格式无效。');
+            }
+            foreach (($saved['media'] ?? []) as $media) {
+                if (!is_array($media)) {
+                    throw new RuntimeException('旧版媒体数据格式无效。');
+                }
+                $bytes = is_string($media['content'] ?? null) ? base64_decode($media['content'], true) : false;
+                $sid = $media['session_id'] ?? '';
+                $position = $media['position'] ?? null;
+                $mime = $media['mime'] ?? '';
+                if (!is_string($media['id'] ?? null) || !preg_match(SESSION_ID_PATTERN, $media['id'])
+                    || !is_string($sid) || !isset($db['sessions'][$sid]) || !is_int($position)
+                    || !isset($db['sessions'][$sid]['messages'][$position]) || $bytes === false
+                    || $bytes === '' || strlen($bytes) > MEDIA_MAX_BYTES || mediaMime($bytes) !== $mime) {
+                    throw new RuntimeException('旧版媒体数据格式无效。');
+                }
+                insertMedia($media['id'], $sid, $position, $mime, $bytes);
+            }
             $pdo->commit();
         }
     }
@@ -155,7 +200,7 @@ function loadDb(): array
 {
     $pdo = database();
     $db = defaults();
-    $settings = $pdo->query('SELECT setting_key, value FROM app_settings')->fetchAll();
+    $settings = $pdo->query("SELECT setting_key, value FROM app_settings WHERE setting_key <> '__avatar'")->fetchAll();
     foreach ($settings as $setting) {
         if ($setting['setting_key'] !== '__write_lock') {
             $db[$setting['setting_key']] = json_decode($setting['value'], true, 512, JSON_THROW_ON_ERROR);
@@ -175,13 +220,19 @@ function loadDb(): array
             'messages' => [],
         ];
     }
-    foreach ($pdo->query('SELECT session_id, sender, text, created FROM messages ORDER BY session_id, position') as $row) {
+    foreach ($pdo->query('SELECT messages.session_id, messages.sender, messages.text, messages.created, media.id AS media_id, media.mime AS media_mime
+        FROM messages LEFT JOIN media ON media.session_id = messages.session_id AND media.position = messages.position
+        ORDER BY messages.session_id, messages.position') as $row) {
         if (isset($db['sessions'][$row['session_id']])) {
-            $db['sessions'][$row['session_id']]['messages'][] = [
+            $message = [
                 'from' => $row['sender'],
                 'text' => $row['text'],
                 't' => (int) $row['created'],
             ];
+            if ($row['media_id'] !== null) {
+                $message['media'] = ['id' => $row['media_id'], 'kind' => str_starts_with($row['media_mime'], 'image/') ? 'image' : 'video'];
+            }
+            $db['sessions'][$row['session_id']]['messages'][] = $message;
         }
     }
     return $db;
@@ -322,6 +373,156 @@ function readJsonBody(): array
         jsonResponse(400, ['error' => 'JSON object or array required']);
     }
     return $value;
+}
+
+function mediaMime(string $bytes): ?string
+{
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+    return in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'], true) ? $mime : null;
+}
+
+function validAvatar(string $encoded): bool
+{
+    $bytes = base64_decode($encoded, true);
+    if ($bytes === false || $bytes === '' || strlen($bytes) > AVATAR_MAX_BYTES) {
+        return false;
+    }
+    $mime = mediaMime($bytes);
+    $image = @getimagesizefromstring($bytes);
+    return in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)
+        && is_array($image) && ($image['mime'] ?? '') === $mime;
+}
+
+function saveAvatar(string $encoded): void
+{
+    $pdo = database();
+    $sql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+        ? "INSERT INTO app_settings (setting_key, value) VALUES ('__avatar', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)"
+        : "INSERT INTO app_settings (setting_key, value) VALUES ('__avatar', ?) ON CONFLICT(setting_key) DO UPDATE SET value = excluded.value";
+    $pdo->prepare($sql)->execute([json_encode($encoded, JSON_THROW_ON_ERROR)]);
+}
+
+function serveAvatar(): never
+{
+    $encoded = database()->query("SELECT value FROM app_settings WHERE setting_key = '__avatar'")->fetchColumn();
+    if ($encoded === false) {
+        http_response_code(404);
+        exit;
+    }
+    $bytes = base64_decode(json_decode($encoded, true, 512, JSON_THROW_ON_ERROR), true);
+    if ($bytes === false || !($mime = mediaMime($bytes)) || !str_starts_with($mime, 'image/')) {
+        throw new RuntimeException('头像数据无效。');
+    }
+    header('Content-Type: ' . $mime);
+    header('Cache-Control: no-store');
+    header('Content-Length: ' . strlen($bytes));
+    echo $bytes;
+    exit;
+}
+
+function insertMedia(string $id, string $sid, int $position, string $mime, string $bytes): void
+{
+    $statement = database()->prepare('INSERT INTO media (id, session_id, position, mime, content) VALUES (?, ?, ?, ?, ?)');
+    $statement->bindValue(1, $id);
+    $statement->bindValue(2, $sid);
+    $statement->bindValue(3, $position, PDO::PARAM_INT);
+    $statement->bindValue(4, $mime);
+    $statement->bindValue(5, $bytes, PDO::PARAM_LOB);
+    $statement->execute();
+}
+
+function sendMedia(string $sid, string $from): never
+{
+    global $db;
+    if (!preg_match(SESSION_ID_PATTERN, $sid) || !isset($db['sessions'][$sid])) {
+        jsonResponse(404, ['error' => '会话不存在']);
+    }
+    if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/octet-stream')) {
+        jsonResponse(415, ['error' => '媒体上传类型无效']);
+    }
+    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MEDIA_MAX_BYTES) {
+        jsonResponse(413, ['error' => '文件不能超过 10 MB']);
+    }
+    $input = fopen('php://input', 'rb');
+    if ($input === false) {
+        throw new RuntimeException('无法读取媒体上传内容。');
+    }
+    $bytes = stream_get_contents($input, MEDIA_MAX_BYTES + 1);
+    fclose($input);
+    if ($bytes === false) {
+        throw new RuntimeException('无法读取媒体上传内容。');
+    }
+    if (strlen($bytes) > MEDIA_MAX_BYTES) {
+        jsonResponse(413, ['error' => '文件不能超过 10 MB']);
+    }
+    $mime = mediaMime($bytes);
+    if ($mime === null) {
+        jsonResponse(415, ['error' => '仅支持 JPEG、PNG、GIF、WebP 图片及 MP4、WebM、MOV 视频']);
+    }
+    $total = database()->prepare('SELECT COALESCE(SUM(LENGTH(content)), 0) FROM media WHERE session_id = ?');
+    $total->execute([$sid]);
+    if ((int) $total->fetchColumn() + strlen($bytes) > MEDIA_SESSION_MAX_BYTES) {
+        jsonResponse(413, ['error' => '此会话的媒体文件已达到 50 MB 上限']);
+    }
+    $session = $db['sessions'][$sid];
+    if ($from === 'visitor') {
+        $session['ended'] = false;
+    } else {
+        $session['unread'] = 0;
+    }
+    $id = bin2hex(random_bytes(32));
+    insertMedia($id, $sid, count($session['messages']), $mime, $bytes);
+    addMessage($session, $from, str_starts_with($mime, 'image/') ? '[图片]' : '[视频]');
+    jsonResponse(200, ['ok' => true]);
+}
+
+function serveMedia(string $id): never
+{
+    $statement = database()->prepare('SELECT session_id, mime, content FROM media WHERE id = ?');
+    $statement->execute([$id]);
+    $media = $statement->fetch();
+    $sid = $_GET['sid'] ?? '';
+    if (!$media || (adminToken() === null && (!is_string($sid) || !hash_equals($media['session_id'], $sid)))) {
+        jsonResponse(404, ['error' => 'not found']);
+    }
+    $bytes = is_resource($media['content']) ? stream_get_contents($media['content']) : $media['content'];
+    if (!is_string($bytes)) {
+        throw new RuntimeException('无法读取媒体内容。');
+    }
+    endDbRequest();
+    $size = strlen($bytes);
+    $start = 0;
+    $end = $size - 1;
+    $range = $_SERVER['HTTP_RANGE'] ?? '';
+    if ($range !== '') {
+        if (!preg_match('/^bytes=(\d*)-(\d*)$/', $range, $matches) || ($matches[1] === '' && $matches[2] === '')) {
+            header("Content-Range: bytes */$size");
+            http_response_code(416);
+            exit;
+        }
+        if ($matches[1] === '') {
+            $length = (int) $matches[2];
+            $start = max(0, $size - $length);
+        } else {
+            $start = (int) $matches[1];
+            if ($matches[2] !== '') {
+                $end = min($end, (int) $matches[2]);
+            }
+        }
+        if ($start >= $size || $start > $end) {
+            header("Content-Range: bytes */$size");
+            http_response_code(416);
+            exit;
+        }
+        http_response_code(206);
+        header("Content-Range: bytes $start-$end/$size");
+    }
+    header('Content-Type: ' . $media['mime']);
+    header('Cache-Control: private, no-store');
+    header('Accept-Ranges: bytes');
+    header('Content-Length: ' . ($end - $start + 1));
+    echo substr($bytes, $start, $end - $start + 1);
+    exit;
 }
 
 function nowMs(): int
@@ -538,7 +739,7 @@ function adminEvents(): never
             }
             if ($count > $previous[$sid]['count']) {
                 for ($i = $previous[$sid]['count']; $i < $count; $i++) {
-                    sse('message', ['sid' => $sid, 'message' => $session['messages'][$i], 'session' => $summary]);
+                    sse('message', ['sid' => $sid, 'message' => $session['messages'][$i], 'position' => $i, 'session' => $summary]);
                 }
             }
             if ($summary !== $previous[$sid]['summary']) {
@@ -591,14 +792,22 @@ function apiRequest(string $path, string $method): never
     global $db, $adminPassword;
     if ($method !== 'GET' && $method !== 'HEAD') {
         validateOrigin();
-        if ($path !== '/api/admin/logout' && !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) {
+        $mediaUpload = $path === '/api/visitor/media' || preg_match('#^/api/admin/session/[a-f0-9]{64}/media$#', $path);
+        if ($path !== '/api/admin/logout' && !$mediaUpload && !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) {
             jsonResponse(415, ['error' => 'application/json required']);
         }
     }
 
+    if (preg_match('#^/api/media/([a-f0-9]{64})$#', $path, $match) && $method === 'GET') {
+        beginDbRequest();
+        serveMedia($match[1]);
+    }
     if ($path === '/api/config' && $method === 'GET') {
         beginDbRequest();
         jsonResponse(200, $db['config']);
+    }
+    if ($path === '/api/avatar' && $method === 'GET') {
+        serveAvatar();
     }
     if ($path === '/api/visitor/events' && $method === 'GET') {
         $sid = $_GET['sid'] ?? '';
@@ -607,7 +816,7 @@ function apiRequest(string $path, string $method): never
         }
         visitorEvents($sid);
     }
-    if ($path === '/api/visitor/send' && $method === 'POST') {
+    if (in_array($path, ['/api/visitor/send', '/api/visitor/complaint'], true) && $method === 'POST') {
         beginDbRequest();
         $body = readJsonBody();
         $sid = $body['sid'] ?? null;
@@ -615,11 +824,22 @@ function apiRequest(string $path, string $method): never
         if (!is_string($sid) || !preg_match(SESSION_ID_PATTERN, $sid) || !isset($db['sessions'][$sid]) || !is_string($text) || trim($text) === '') {
             jsonResponse(400, ['error' => 'bad request']);
         }
+        $complaint = $path === '/api/visitor/complaint';
+        if ($complaint && mb_strlen(trim($text)) > 2000) {
+            jsonResponse(400, ['error' => '投诉内容不能超过 2000 字']);
+        }
         $session = $db['sessions'][$sid];
         $session['ended'] = false;
-        $message = addMessage($session, 'visitor', mb_substr(trim($text), 0, 2000));
-        autoReply($session, $message['text']);
+        $message = addMessage($session, 'visitor', ($complaint ? "【投诉】\n" : '') . mb_substr(trim($text), 0, 2000));
+        if (!$complaint) {
+            autoReply($session, $message['text']);
+        }
         jsonResponse(200, ['ok' => true]);
+    }
+    if ($path === '/api/visitor/media' && $method === 'POST') {
+        beginDbRequest();
+        $sid = $_GET['sid'] ?? '';
+        sendMedia(is_string($sid) ? $sid : '', 'visitor');
     }
     if ($path === '/api/admin/login' && $method === 'POST') {
         beginDbRequest();
@@ -680,6 +900,9 @@ function apiRequest(string $path, string $method): never
             'groups' => $db['groups'],
             'announcements' => $db['announcements'],
         ]);
+    }
+    if (preg_match('#^/api/admin/session/([a-f0-9]{64})/media$#', $path, $match) && $method === 'POST') {
+        sendMedia($match[1], 'agent');
     }
     if ($path === '/api/admin/qr' && $method === 'GET') {
         $value = $_GET['url'] ?? '';
@@ -744,8 +967,8 @@ function apiRequest(string $path, string $method): never
         }
         $session = $db['sessions'][$sid];
         $session['unread'] = 0;
-        addMessage($session, 'agent', mb_substr($text, 0, 2000));
-        jsonResponse(200, ['ok' => true]);
+        $message = addMessage($session, 'agent', mb_substr($text, 0, 2000));
+        jsonResponse(200, ['ok' => true, 'message' => $message, 'position' => count($session['messages']) - 1, 'session' => sessionSummary($session)]);
     }
     if ($path === '/api/admin/broadcast' && $method === 'POST') {
         $body = readJsonBody();
@@ -765,6 +988,15 @@ function apiRequest(string $path, string $method): never
     }
     if ($path === '/api/admin/config' && $method === 'PUT') {
         $body = readJsonBody();
+        if (array_key_exists('avatarUpload', $body)) {
+            if (!is_string($body['avatarUpload']) || !validAvatar($body['avatarUpload'])) {
+                jsonResponse(400, ['error' => '头像须为不超过 512 KB 的 JPEG、PNG、GIF 或 WebP 图片']);
+            }
+            saveAvatar($body['avatarUpload']);
+            $body['avatar'] = '/api/avatar?v=' . hash('sha256', $body['avatarUpload']);
+        } elseif (is_string($body['avatar'] ?? null) && $body['avatar'] !== $db['config']['avatar']) {
+            database()->exec("DELETE FROM app_settings WHERE setting_key = '__avatar'");
+        }
         foreach ($db['config'] as $key => $value) {
             if (is_string($body[$key] ?? null)) {
                 $db['config'][$key] = mb_substr($body[$key], 0, 500);
@@ -831,11 +1063,11 @@ try {
     $publicPath = $requestPath === '/' ? '/index.html' : ($requestPath === '/admin' ? '/admin.html' : $requestPath);
     $file = realpath(__DIR__ . $publicPath);
     $extension = $file === false ? '' : strtolower(pathinfo($file, PATHINFO_EXTENSION));
-    if ($file === false || !str_starts_with($file, realpath(__DIR__) . DIRECTORY_SEPARATOR) || !is_file($file) || !in_array($extension, ['html', 'js', 'css', 'svg', 'png', 'jpg', 'jpeg', 'ico'], true)) {
+    if ($file === false || !str_starts_with($file, realpath(__DIR__) . DIRECTORY_SEPARATOR) || !is_file($file) || !in_array($extension, ['html', 'js', 'css', 'svg', 'png', 'jpg', 'jpeg', 'ico', 'mp3'], true)) {
         http_response_code(404);
         exit('Not found');
     }
-    $types = ['html' => 'text/html; charset=utf-8', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'svg' => 'image/svg+xml', 'png' => 'image/png'];
+    $types = ['html' => 'text/html; charset=utf-8', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'mp3' => 'audio/mpeg'];
     header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
     readfile($file);
 } catch (Throwable $error) {

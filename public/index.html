@@ -6,137 +6,163 @@
 <title>丰收云客服</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;background:linear-gradient(135deg,#f5f7fb,#e6eefc);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.app{width:min(100%,1180px);height:min(100vh,690px);display:flex;flex-direction:column;background:#fff;border-radius:22px;overflow:hidden;border:1px solid #2b3a55;box-shadow:0 10px 40px #0002}
-header{display:flex;align-items:center;gap:12px;padding:16px 24px;color:#fff;background:linear-gradient(90deg,#1b7cff,#33dcc9)}
-.av{width:46px;height:46px;border-radius:12px;background:#223 center/cover;border:2px solid #fff6;flex:none}
-.tag{display:inline-block;font-size:11px;background:#1d4fbf;border-radius:10px;padding:3px 10px}
-.t{font-size:18px;font-weight:700;margin:3px 0}.s{font-size:12px;opacity:.9}
-.grow{flex:1}
-.pill{background:#0003;border:1px solid #fff4;border-radius:10px;padding:6px 12px;font-size:14px}
-.notice{display:flex;align-items:center;gap:8px;background:#6e7076;color:#fff;margin:12px;padding:10px 14px;border:1px solid #4a6fa8;border-radius:12px;font-size:12px}
-.notice b{flex:1;font-weight:400}.notice span{cursor:pointer;background:#222;border-radius:6px;padding:2px 8px}
-.notice button{flex:none;padding:7px 10px;border-radius:8px;font-size:12px}
-.notice .notice-close{border:0;background:transparent;color:#9c824e;padding:4px 8px}
-.reminder-status{margin:0 24px;color:#836b35;font-size:12px}
-.reminder-status[hidden]{display:none}
-.welcome-dialog,.reply-alert{width:min(92vw,520px);max-height:85dvh;padding:24px;border:1px solid #dce9df;border-radius:20px;background:#fff;color:#253c30;box-shadow:0 24px 80px #102e1d55}
-dialog:not([open]){display:none}
-.welcome-dialog::backdrop,.reply-alert::backdrop{background:#173b2dcc}
-.welcome-dialog h2,.reply-alert h2{margin:0 0 12px;color:#173b2b;font-size:21px}
-.welcome-dialog p,.welcome-dialog li{line-height:1.6}
-.welcome-dialog ul{padding-left:22px}
-.welcome-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
-.welcome-actions button,.reply-alert-actions button{padding:10px 14px;border-radius:10px;font-size:14px}
-.welcome-actions .secondary,.reply-alert-actions .dismiss{background:#e8eee8;color:#395343}
-.reply-alert{width:min(100vw,760px);max-width:100vw;max-height:100dvh;height:100dvh;margin:0;padding:clamp(20px,6vw,64px);border:0;border-radius:0;background:#fff8df;color:#654f1c;display:grid;align-content:center;gap:18px}
-.reply-alert[open]{display:grid}
-.reply-alert-content{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(18px,3vw,26px);line-height:1.6}
-.reply-alert h2{font-size:clamp(26px,5vw,40px)}
-.reply-alert-actions{display:flex;flex:none;gap:8px}
-.reply-alert-actions button{min-height:50px}
-.reply-alert-actions #viewReply{min-height:60px;padding:14px 22px;font-size:18px}
-#msgs{flex:1;overflow:auto;padding:16px 36px;background:linear-gradient(#f8f9ff,#fff)}
-.card{margin:12px auto 0;width:420px;max-width:calc(100% - 24px);background:#22262b;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px 18px}
-.row{display:flex;gap:8px;margin:12px 0;align-items:flex-end}
-.row.me{flex-direction:row-reverse}
-.bub{max-width:60%;background:#22262b;color:#fff;padding:12px 14px;border-radius:16px;border:1px solid #2b4a8a;white-space:pre-wrap;word-break:break-word}
-.me .bub{background:linear-gradient(90deg,#1b7cff,#33dcc9);border:0}
-.bub small{font-size:10px;opacity:.7;margin-left:10px}
-.badge{display:inline-block;align-self:flex-start;background:linear-gradient(90deg,#1b7cff,#33dcc9);color:#fff;border-radius:10px;padding:2px 8px;font-size:12px;margin-bottom:4px}
-.sys{text-align:center;color:#999;font-size:12px}
-.bubwrap{display:flex;flex-direction:column;min-width:0}
-footer{background:#22262b;padding:16px 28px 22px;display:flex;flex-direction:column;gap:12px}
-.tools{color:#cdd;display:flex;gap:22px;font-size:18px}
-.in{display:flex;gap:12px;align-items:stretch}
-textarea{flex:1;height:96px;resize:none;background:#272b30;color:#fff;border:1px solid #2b4a8a;border-radius:12px;padding:14px;font:inherit}
-button{align-self:center;border:0;color:#fff;font-weight:700;padding:14px 26px;border-radius:12px;background:linear-gradient(90deg,#1b7cff,#33dcc9);cursor:pointer}
-button:disabled{opacity:.55}
-a{color:#137d69}
-body{background:radial-gradient(circle at 15% 15%,#ddf1df 0,transparent 35%),radial-gradient(circle at 85% 85%,#f8eaca 0,transparent 38%),#f4f7f2;color:#25382f}
-.app{height:min(90vh,760px);border:1px solid #dfece4;border-radius:26px;box-shadow:0 24px 70px #244b3224;background:#f8faf7}
-header{background:#fff;color:#203a2e;padding:20px 28px;border-bottom:1px solid #edf2eb}
-.av{width:50px;height:50px;background:#d8eee0 center/cover;border:0;border-radius:16px;display:grid;place-items:center;color:#1c7852;font-size:21px;font-weight:700}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 12% 12%,#e0ece3,transparent 35%),radial-gradient(circle at 88% 88%,#f2e8d8,transparent 36%),#f5f6f1;color:#263a33;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,textarea{font:inherit}
+button{border:0;border-radius:12px;background:#236e53;color:#fff;font-weight:600;cursor:pointer}
+button:hover{background:#1b5b44}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,textarea:focus-visible{outline:2px solid #418e6c;outline-offset:2px}
+a{color:#166c55}
+.app{width:min(100%,980px);height:min(90vh,780px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #e1e9e1;border-radius:24px;background:#f6f7f3;box-shadow:0 24px 70px #294b3830}
+header{display:flex;align-items:center;gap:14px;padding:18px 26px;background:#fff;border-bottom:1px solid #edf1ec}
+.av{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:16px;background:#e1efe6 center/cover;color:#236e53;font-size:21px;font-weight:700}
 .av:not([style*="url"])::after{content:"丰"}
-.tag{background:#e8f4e9;color:#3f8254;font-weight:600;letter-spacing:.04em}
-.brand{font-size:11px;color:#729380;margin-right:6px;letter-spacing:.03em}
-.t{font-size:19px;margin:4px 0;color:#173b2b}.s{color:#638375}
-.s::before{content:"";display:inline-block;width:7px;height:7px;background:#41bf7b;border-radius:50%;margin-right:6px;vertical-align:middle}
-.pill{background:#eff7ef;border:1px solid #dcece0;color:#47745b}
-.notice{background:#fff9eb;color:#836b35;border:1px solid #f4e7c7;margin:12px 24px 0;border-radius:12px;line-height:1.55}
-.notice span{background:transparent;color:#9c824e}
-.card{background:#e7f2e9;color:#315d42;border:1px solid #d7e9da;border-radius:16px;margin:18px auto 0}
-#msgs{min-height:0;padding:16px 30px;background:transparent;-webkit-overflow-scrolling:touch}
-.bubwrap{max-width:min(76%,620px)}
-.bub{max-width:none;background:#fff;color:#253c30;border:1px solid #e4ede5;box-shadow:0 4px 16px #2b563008;border-radius:4px 16px 16px 16px;line-height:1.6}
-.me .bub{background:#1c8462;color:white;border:0;border-radius:16px 4px 16px 16px}
+.identity{min-width:0}
+.identity-meta{display:flex;align-items:center;gap:7px;min-width:0}
+.brand{color:#84978b;font-size:11px;letter-spacing:.06em;white-space:nowrap}
+.tag{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px;background:#edf5ee;color:#4f8060;padding:2px 7px;font-size:11px;font-weight:600}
+.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#203a2e;font-size:18px;font-weight:700;line-height:1.35;margin:3px 0}
+.s{max-height:2.8em;overflow:auto;overflow-wrap:anywhere;color:#778d80;font-size:12px;line-height:1.4}
+.s::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#48a978;vertical-align:middle}
+.grow{flex:1}
+.pill{color:#90a397;font-size:12px;white-space:nowrap}
+.complaint-button{flex:none;min-height:40px;padding:0 14px;border:1px solid #e2ebe4;background:#fff;color:#527161;font-size:13px;font-weight:500;white-space:nowrap}
+.complaint-button:hover{background:#f2f7f3}
+.notice{display:flex;align-items:center;gap:9px;margin:12px 24px 0;padding:8px 10px 8px 12px;border:1px solid #eee6d4;border-radius:10px;background:#fbf8ef;color:#786849;font-size:12px;line-height:1.5}
+.notice b{flex:1;min-width:0;max-height:4.5em;overflow:auto;overflow-wrap:anywhere;font-weight:400;overscroll-behavior:contain}
+.notice-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;background:#f3ead5;color:#a78350}
+.notice-icon svg{width:14px;height:14px}
+.notice button{flex:none;min-height:36px;padding:0 10px;border-radius:8px;font-size:12px}
+.notice .notice-close{width:36px;padding:0;background:transparent;color:#a0957d;font-size:16px;font-weight:400}
+.notice .notice-close:hover{background:#f3ead5}
+.reminder-status{margin:6px 24px 0;color:#836f4c;font-size:12px;line-height:1.5}
+.reminder-status[hidden]{display:none}
+.welcome-dialog,.complaint-dialog{width:min(92vw,480px);max-height:85dvh;overflow:auto;padding:28px;border:1px solid #e3ebe3;border-radius:22px;background:#fff;color:#263a33;box-shadow:0 24px 80px #172f2150}
+dialog:not([open]){display:none}
+.welcome-dialog::backdrop,.complaint-dialog::backdrop{background:#1b332bc2}
+.dialog-eyebrow{margin:0 0 10px;color:#6b9478;font-size:12px;font-weight:600;letter-spacing:.08em}
+.welcome-dialog h2,.complaint-dialog h2,.reply-alert h2{margin:0;color:#203b2e;font-size:21px;line-height:1.4}
+.welcome-dialog h2{padding-right:44px}
+.welcome-dialog ul{display:grid;gap:10px;margin:20px 0 0;padding:0;list-style:none}
+.welcome-dialog li{padding:12px 14px;border-radius:12px;background:#f5f8f4;color:#607568;font-size:13px;line-height:1.7}
+.skip-reminders{position:absolute;top:8px;right:8px;width:44px;height:44px;min-height:44px;padding:0;opacity:0;overflow:hidden}
+.skip-reminders:focus-visible{width:auto;padding:0 10px;opacity:1}
+.welcome-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:22px}
+.welcome-actions button,.reply-alert-actions button{min-height:44px;padding:10px 16px;font-size:14px}
+.welcome-actions .secondary,.reply-alert-actions .dismiss{background:#eef3ee;color:#4d6957}
+.welcome-recommendation{display:flex;align-items:center;gap:8px;min-width:0}
+.welcome-hint{color:#a17748;font-size:12px;font-weight:600;white-space:nowrap}
+.welcome-hint span{font-size:18px;vertical-align:middle}
+.complaint-dialog p,.complaint-dialog label{color:#687d70;font-size:13px;line-height:1.7}
+.complaint-dialog textarea{display:block;width:100%;height:130px;margin-top:6px}
+.complaint-dialog .error{color:#b45445;font-size:13px}
+.reply-alert{position:fixed;z-index:10;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:min(380px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))));max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));padding:16px;border:1px solid #e1ebe2;border-radius:16px;background:#fff;color:#263a33;box-shadow:0 12px 40px #1c3e2a35;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px}
+.reply-alert[hidden]{display:none}
+.reply-alert-content{min-width:0;min-height:0;max-height:min(30vh,180px);overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+.reply-alert h2{margin:0 0 6px;font-size:16px}
+.reply-alert-actions{display:flex;justify-content:flex-end;gap:8px}
+#msgs{flex:1;min-height:0;overflow:auto;padding:24px 30px;background:#f6f7f3;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.row{display:flex;gap:8px;margin:0 0 20px;align-items:flex-end}
+.row.me{flex-direction:row-reverse}
+.bubwrap{display:flex;flex-direction:column;min-width:0;max-width:min(76%,620px)}
+.bub{padding:12px 15px;border:1px solid #e9eee8;border-radius:4px 16px 16px 16px;background:#fff;color:#2d4137;box-shadow:0 3px 12px #294b3808;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.65}
+.me .bub{border-color:#236e53;border-radius:16px 4px 16px 16px;background:#236e53;color:#fff}
 .me .bub a{color:#fff;text-decoration:underline}
-.badge{background:#dff0e3;color:#47845e;font-weight:600}
-footer{background:#fff;border-top:1px solid #edf2eb;padding:16px 24px 20px}
-textarea{min-width:0;height:74px;background:#f7faf6;color:#253c30;border:1px solid #dce9df;outline:none}
-textarea:focus{border-color:#59ae79;box-shadow:0 0 0 3px #8bd1a326}
-button{background:#208a63}
-button:hover{background:#187b57}
-@media(max-width:600px){
+.bub small{display:block;margin:4px 0 -2px;text-align:right;font-size:10px;line-height:1.2;opacity:.65}
+.badge{align-self:flex-start;margin:0 0 6px 2px;color:#819388;font-size:12px;font-weight:500}
+.sys{margin:16px 0;text-align:center;color:#a2afa5;font-size:12px}
+.chat-media{display:block;max-width:100%;max-height:300px;border-radius:8px}
+footer{display:flex;align-items:flex-end;gap:10px;padding:14px 24px 18px;border-top:1px solid #edf1ec;background:#fff}
+.media-tools{display:flex;flex:none;gap:6px}
+.media-tools button{min-height:48px;padding:0 14px;border:1px solid #e5ece5;background:#f6f8f5;color:#698074;font-size:13px;font-weight:500}
+.media-tools button:hover{background:#edf4ee}
+.mobile-label{display:none}
+.in{display:flex;flex:1;min-width:0;align-items:flex-end;gap:8px}
+textarea{flex:1;min-width:0;height:48px;max-height:120px;resize:none;padding:12px 14px;border:1px solid #e5ece5;border-radius:12px;background:#f6f8f5;color:#263a33;font-size:16px;line-height:22px}
+textarea::placeholder{color:#a1afa4}
+textarea:focus{border-color:#7bb99a;background:#fff}
+.in button{flex:none;min-height:48px;padding:0 22px}
+@media(max-width:600px),(max-height:480px){
   html{height:100%;overflow:hidden}
-  body{height:var(--visible-height,100vh);height:var(--visible-height,100dvh);min-height:0;overflow:hidden;align-items:stretch;background:#f8faf7}
+  body{height:var(--visible-height,100vh);height:var(--visible-height,100dvh);min-height:0;overflow:hidden;align-items:stretch;background:#f6f7f3}
   .app{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
   header{gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))}
-  .av{width:40px;height:40px;border-radius:50%}
-  .t{font-size:16px;max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .av{width:42px;height:42px;border-radius:14px}
+  .tag{max-width:90px}
+  .t{font-size:16px}
   .pill{display:none}
-  .notice{margin:8px 10px;padding:8px 10px;gap:6px;border-radius:9px;font-size:12px;line-height:1.45}
-  .notice span[role="button"],.notice span[onclick]{flex:none;padding:6px}
-  .notice button{padding:7px 8px;font-size:11px}
-  .reminder-status{margin:0 12px}
-  .welcome-dialog{padding:20px}
-  .welcome-actions{flex-direction:column}
-  .reply-alert{padding:24px}
-  .reply-alert-actions{flex-direction:column}
-  .card{display:none}
-  #msgs{min-height:0;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-  .row{gap:6px;margin:10px 0}
+  .complaint-button{padding:0 10px}
+  .notice{margin:8px 10px 0;gap:6px;padding:6px 8px}
+  .notice button{padding:0 8px;font-size:11px}
+  .reminder-status{max-height:3em;overflow:auto;overflow-wrap:anywhere;margin:4px 12px 0}
+  .welcome-dialog,.complaint-dialog{padding:22px}
+  .welcome-recommendation button{flex:1;min-width:0}
+  #msgs{padding:18px 14px}
+  .row{margin-bottom:16px}
   .bubwrap{max-width:86%}
-  .bub{max-width:none;padding:10px 12px;font-size:15px;line-height:1.5}
-  .bub small{font-size:10px}
-  footer{flex:none;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:0}
-  .in{align-items:flex-end;gap:8px}
-  textarea{min-width:0;height:52px;max-height:120px;padding:14px 12px;border-radius:14px;font-size:16px;line-height:22px}
-  button{min-height:48px;padding:0 18px;border-radius:14px}
+  .bub{padding:10px 13px}
+  footer{flex:none;gap:6px;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .media-tools{gap:4px}
+  .media-tools button{width:44px;min-height:48px;padding:0 2px;font-size:12px}
+  .desktop-label{display:none}
+  .mobile-label{display:inline}
+  .in{gap:6px}
+  .in button{padding:0 13px}
+  .chat-media{max-height:220px}
+  textarea{padding:12px 10px}
 }
+@media(max-height:480px){
+  .s{max-height:1.4em}
+  .notice{margin-top:4px;padding-top:4px;padding-bottom:4px}
+  .notice b{max-height:3em}
+}
+.notice .reminder-toggle-hidden{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;overflow:hidden;opacity:0}
+.notice .reminder-toggle-hidden:focus-visible{width:auto;padding:0 10px;opacity:1}
 </style>
 </head>
 <body>
 <dialog class="welcome-dialog" id="welcomeDialog" aria-labelledby="welcomeTitle">
+  <p class="dialog-eyebrow">温馨提示 · 开始咨询</p>
   <h2 id="welcomeTitle">开始咨询前的小提示</h2>
+  <button type="button" class="skip-reminders" id="continueWithoutReminders">暂不启用，进入咨询</button>
   <ul>
     <li>微信内可点右上角「···」并手动选择「浮窗」，方便稍后返回；网页无法替你操作微信，浮窗也不保证网络连接始终不中断。</li>
     <li>点击“开启提醒并开始咨询”可尝试启用提示音及浏览器通知；是否能后台提醒取决于浏览器、微信和设备设置。</li>
   </ul>
   <div class="welcome-actions">
-    <button type="button" class="secondary" id="continueWithoutReminders">暂不启用，进入咨询</button>
-    <button type="button" id="enableRemindersAndContinue">开启提醒并开始咨询</button>
+    <div class="welcome-recommendation"><span class="welcome-hint" id="welcomeHint">请点击此按钮 <span aria-hidden="true">→</span></span><button type="button" id="enableRemindersAndContinue" aria-describedby="welcomeHint" autofocus>开启提醒并开始咨询</button></div>
   </div>
 </dialog>
 <div class="app">
   <header>
     <div class="av" id="av"></div>
-    <div><span class="brand">丰收云客服</span><span class="tag" id="tag"></span><div class="t" id="title"></div><div class="s" id="status"></div></div>
-    <div class="grow"></div><div class="pill">丰收云客服 · 用心服务</div>
+    <div class="identity"><div class="identity-meta"><span class="brand">在线咨询</span><span class="tag" id="tag"></span></div><div class="t" id="title"></div><div class="s" id="status"></div></div>
+    <div class="grow"></div><button type="button" class="complaint-button" id="complaintButton" disabled>我要投诉</button><div class="pill">丰收云客服 · 用心服务</div>
   </header>
-  <div class="notice" id="floatNotice"><span>📢</span><b>可按需将网页添加到微信浮窗，方便稍后返回；网络或浏览器切换仍可能中断连接。</b><button type="button" id="enableReminders">开启新消息提醒</button><button type="button" class="notice-close" aria-label="关闭提示" onclick="this.parentNode.style.display='none'">✕</button></div>
+  <div class="notice" id="floatNotice"><span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l7 4V6l-7 4H4zM8 14l1.5 4M19 9a5 5 0 0 1 0 6"/></svg></span><b>微信可手动添加浮窗；切换后连接可能中断。</b><button type="button" id="enableReminders">开启新消息提醒</button><button type="button" class="notice-close" aria-label="关闭提示" onclick="this.parentNode.style.display='none'">×</button></div>
   <div class="reminder-status" id="reminderStatus" role="status" aria-live="polite" hidden></div>
-  <div class="notice" id="noticeBox"><span>📢</span><b id="notice"></b><span onclick="this.parentNode.style.display='none'">✕</span></div>
-  <div class="card" id="card"></div>
+  <div class="notice" id="noticeBox"><span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l7 4V6l-7 4H4zM8 14l1.5 4M19 9a5 5 0 0 1 0 6"/></svg></span><b id="notice"></b><button type="button" class="notice-close" aria-label="关闭公告" onclick="this.parentNode.style.display='none'">×</button></div>
   <div id="msgs" role="log" aria-label="聊天消息" aria-live="polite"></div>
   <footer>
+    <div class="media-tools"><button type="button" id="imageButton" aria-label="发送照片"><span class="desktop-label">发送照片</span><span class="mobile-label" aria-hidden="true">照片</span></button><button type="button" id="videoButton" aria-label="发送视频"><span class="desktop-label">发送视频</span><span class="mobile-label" aria-hidden="true">视频</span></button><input id="imageInput" type="file" accept="image/*" hidden><input id="videoInput" type="file" accept="video/*" hidden></div>
     <div class="in"><textarea id="ta" placeholder="请输入需要咨询的内容"></textarea><button id="btn">发送</button></div>
   </footer>
 </div>
-<dialog class="reply-alert" id="replyAlert" aria-labelledby="replyAlertTitle">
-  <div class="reply-alert-content"><h2 id="replyAlertTitle">客服有新回复</h2><div id="replyAlertText"></div></div>
-  <div class="reply-alert-actions"><button type="button" id="viewReply" autofocus>立即查看</button><button type="button" class="dismiss" id="dismissReply">关闭</button></div>
+<dialog class="complaint-dialog" id="complaintDialog" aria-labelledby="complaintTitle">
+  <form id="complaintForm">
+    <h2 id="complaintTitle">我要投诉</h2>
+    <p>投诉内容将发送至当前客服会话，客服可在后台查看并回复。</p>
+    <label for="complaintText">投诉内容</label>
+    <textarea id="complaintText" maxlength="2000" required placeholder="请描述您遇到的问题"></textarea>
+    <p class="error" id="complaintError" role="alert" hidden></p>
+    <div class="welcome-actions"><button type="button" class="secondary" id="cancelComplaint">取消</button><button type="submit" id="submitComplaint">提交投诉</button></div>
+  </form>
 </dialog>
+<section class="reply-alert" id="replyAlert" aria-labelledby="replyAlertTitle" hidden>
+  <div class="reply-alert-content" role="status" aria-live="polite"><h2 id="replyAlertTitle">客服有新回复</h2><div id="replyAlertText"></div></div>
+  <div class="reply-alert-actions"><button type="button" id="viewReply">查看回复</button><button type="button" class="dismiss" id="dismissReply">关闭</button></div>
+</section>
+<script src="/media.js"></script>
 <script>
 let sid = localStorage.getItem('kf_sid');
 if (!/^[a-f0-9]{64}$/.test(sid || '')) {
@@ -145,7 +171,7 @@ if (!/^[a-f0-9]{64}$/.test(sid || '')) {
 }
 const $ = (i) => document.getElementById(i);
 function updateVisibleHeight() {
-  if (window.matchMedia('(max-width: 600px)').matches) {
+  if (window.matchMedia('(max-width: 600px), (max-height: 480px)').matches) {
     document.documentElement.style.setProperty('--visible-height', `${window.visualViewport?.height || window.innerHeight}px`);
   } else {
     document.documentElement.style.removeProperty('--visible-height');
@@ -158,27 +184,31 @@ let cfg = {};
 const reminderKey = 'kf_reminders_enabled';
 let remindersEnabled = localStorage.getItem(reminderKey) === 'true';
 let audioContext;
+let reminderAudio;
 let titleFlash;
 let titleFlashOn = false;
 const pageTitle = '丰收云客服';
 function updateReminderButton(message) {
   $('enableReminders').textContent = remindersEnabled ? '关闭新消息提醒' : '开启新消息提醒';
+  $('enableReminders').classList.toggle('reminder-toggle-hidden', remindersEnabled);
   $('reminderStatus').textContent = message || '';
   $('reminderStatus').hidden = !message;
 }
 function playReminderSound() {
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!audioContext && AudioContext) audioContext = new AudioContext();
-  if (!audioContext || audioContext.state !== 'running') return;
-  const oscillator = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  oscillator.frequency.value = 880;
-  gain.gain.setValueAtTime(0.08, audioContext.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.35);
-  oscillator.connect(gain);
-  gain.connect(audioContext.destination);
-  oscillator.start();
-  oscillator.stop(audioContext.currentTime + 0.35);
+  if (!audioContext || audioContext.state !== 'running' || !reminderAudio) {
+    console.error('无法播放新消息语音：音频未就绪');
+    updateReminderButton('语音提示暂不可用；页内提醒仍可用。');
+    return;
+  }
+  try {
+    const source = audioContext.createBufferSource();
+    source.buffer = reminderAudio;
+    source.connect(audioContext.destination);
+    source.start();
+  } catch (error) {
+    console.error('播放新消息语音失败', error);
+    updateReminderButton('语音提示播放失败；页内提醒仍可用。');
+  }
 }
 function startTitleFlash() {
   if (!titleFlash) {
@@ -195,8 +225,8 @@ function stopTitleFlash() {
   document.title = cfg.title || pageTitle;
 }
 function showReplyAlert(message) {
+  $('replyAlert').hidden = false;
   $('replyAlertText').textContent = message.text;
-  if (!$('replyAlert').open) $('replyAlert').showModal();
 }
 function notifyAgentReply(message) {
   showReplyAlert(message);
@@ -236,7 +266,14 @@ async function enableRemindersFromGesture() {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
       }
       if (audioContext.state === 'suspended') await audioContext.resume();
-      audioReady = audioContext.state === 'running';
+      if (audioContext.state === 'running') {
+        if (!reminderAudio) {
+          const response = await fetch('/new-message.mp3');
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          reminderAudio = await audioContext.decodeAudioData(await response.arrayBuffer());
+        }
+        audioReady = true;
+      }
     } catch (error) {
       console.error('启用提示音失败', error);
     }
@@ -271,16 +308,16 @@ $('enableRemindersAndContinue').onclick = enableRemindersFromGesture;
 $('continueWithoutReminders').onclick = () => $('welcomeDialog').close();
 $('welcomeDialog').showModal();
 $('dismissReply').onclick = () => {
-  $('replyAlert').close();
+  $('replyAlert').hidden = true;
   stopTitleFlash();
 };
 $('viewReply').onclick = () => {
   scrollToLatestReply();
-  $('replyAlert').close();
+  $('replyAlert').hidden = true;
   stopTitleFlash();
 };
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && titleFlash && !$('replyAlert').open) stopTitleFlash();
+  if (!document.hidden && titleFlash && $('replyAlert').hidden) stopTitleFlash();
 });
 function applyCfg(c) {
   cfg = c;
@@ -288,10 +325,8 @@ function applyCfg(c) {
   $('tag').textContent = c.tag; $('title').textContent = c.title; $('status').textContent = c.status;
   $('tag').style.display = c.tag ? '' : 'none';
   $('notice').textContent = c.notice; $('noticeBox').style.display = c.notice ? '' : 'none';
-  $('card').innerHTML = ''; const t = document.createElement('div'); t.textContent = c.title; t.style.fontSize = '17px';
-  const s = document.createElement('div'); s.textContent = c.status; s.style.cssText = 'font-size:13px;margin-top:6px;opacity:.85';
-  $('card').append(t, s);
   $('av').style.backgroundImage = c.avatar ? `url("${c.avatar.replace(/"/g, '')}")` : '';
+  document.querySelectorAll('#msgs .agent-message .badge').forEach((badge) => { badge.textContent = c.badge; });
 }
 function linkify(el, text) {
   text.split(/(https?:\/\/[^\s]+)/g).forEach((part) => {
@@ -311,7 +346,9 @@ function addMsg(m) {
     const row = document.createElement('div'); row.className = 'row' + (m.from === 'visitor' ? ' me' : '') + (m.from === 'agent' ? ' agent-message' : '');
     const w = document.createElement('div'); w.className = 'bubwrap';
     if (m.from === 'agent') { const b = document.createElement('span'); b.className = 'badge'; b.textContent = cfg.badge; w.append(b); }
-    const bub = document.createElement('div'); bub.className = 'bub'; linkify(bub, m.text);
+    const bub = document.createElement('div'); bub.className = 'bub';
+    const media = createMediaElement(m.media, sid);
+    if (media) bub.append(media); else linkify(bub, m.text);
     const sm = document.createElement('small'); const d = new Date(m.t);
     sm.textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); bub.append(sm);
     w.append(bub); row.append(w); box.append(row);
@@ -319,7 +356,7 @@ function addMsg(m) {
   box.scrollTop = box.scrollHeight;
 }
 const es = new EventSource('/api/visitor/events?sid=' + encodeURIComponent(sid));
-es.addEventListener('init', (e) => { const d = JSON.parse(e.data); applyCfg(d.config); $('msgs').innerHTML = ''; d.messages.forEach(addMsg); });
+es.addEventListener('init', (e) => { const d = JSON.parse(e.data); applyCfg(d.config); $('msgs').innerHTML = ''; d.messages.forEach(addMsg); $('complaintButton').disabled = false; });
 es.addEventListener('config', (e) => applyCfg(JSON.parse(e.data)));
 es.addEventListener('message', (e) => {
   const message = JSON.parse(e.data);
@@ -327,6 +364,35 @@ es.addEventListener('message', (e) => {
   if (message.from === 'agent') notifyAgentReply(message);
 });
 es.addEventListener('deleted', () => { localStorage.removeItem('kf_sid'); location.reload(); });
+$('complaintButton').onclick = () => { $('complaintError').hidden = true; $('complaintDialog').showModal(); };
+$('cancelComplaint').onclick = () => $('complaintDialog').close();
+$('complaintForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('complaintText').value.trim();
+  if (!text) {
+    $('complaintError').textContent = '请填写投诉内容。';
+    $('complaintError').hidden = false;
+    return;
+  }
+  $('submitComplaint').disabled = true;
+  $('cancelComplaint').disabled = true;
+  $('complaintError').hidden = true;
+  try {
+    const response = await fetch('/api/visitor/complaint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid, text }) });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    $('complaintText').value = '';
+    $('complaintDialog').close();
+    alert('投诉已提交，可在当前会话查看并等待客服回复。');
+  } catch (error) {
+    console.error('提交投诉失败', error);
+    $('complaintError').textContent = '提交失败，请检查连接后重试。';
+    $('complaintError').hidden = false;
+  } finally {
+    $('submitComplaint').disabled = false;
+    $('cancelComplaint').disabled = false;
+  }
+};
+$('complaintDialog').addEventListener('cancel', (e) => { if ($('submitComplaint').disabled) e.preventDefault(); });
 let sending = false;
 async function send() {
   const text = $('ta').value.trim();
@@ -347,6 +413,37 @@ async function send() {
 }
 $('btn').onclick = send;
 $('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } };
+async function sendSelectedMedia(input) {
+  const file = input.files[0];
+  if (!file) return;
+  $('imageButton').disabled = true;
+  $('videoButton').disabled = true;
+  const button = input === $('imageInput') ? $('imageButton') : $('videoButton');
+  const desktopLabel = button.querySelector('.desktop-label');
+  const mobileLabel = button.querySelector('.mobile-label');
+  const label = desktopLabel.textContent;
+  const shortLabel = mobileLabel.textContent;
+  desktopLabel.textContent = '正在发送…';
+  mobileLabel.textContent = '发送中';
+  button.setAttribute('aria-label', '正在发送');
+  try {
+    await uploadMedia(file, '/api/visitor/media?sid=' + encodeURIComponent(sid));
+  } catch (error) {
+    console.error('发送媒体失败', error);
+    alert(error.message || '发送媒体失败，请重试。');
+  } finally {
+    input.value = '';
+    $('imageButton').disabled = false;
+    $('videoButton').disabled = false;
+    desktopLabel.textContent = label;
+    mobileLabel.textContent = shortLabel;
+    button.setAttribute('aria-label', label);
+  }
+}
+$('imageButton').onclick = () => $('imageInput').click();
+$('videoButton').onclick = () => $('videoInput').click();
+$('imageInput').onchange = () => sendSelectedMedia($('imageInput'));
+$('videoInput').onchange = () => sendSelectedMedia($('videoInput'));
 </script>
 </body>
 </html>

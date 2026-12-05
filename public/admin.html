@@ -30,6 +30,8 @@ input,select,textarea{background:#23272d;border:1px solid #2b4a8a;border-radius:
 .m.agent{margin-left:auto;background:#1d4fbf}.m.sys{margin:8px auto;background:none;color:#889;font-size:12px}
 .m small{display:block;font-size:10px;opacity:.6;margin-top:2px}
 .compose{border-top:1px solid #2b3a55;padding:12px;display:flex;gap:10px}.compose textarea{height:64px;resize:none}
+.compose-tools{display:flex;flex-direction:column;gap:6px}
+.chat-media{display:block;max-width:100%;max-height:300px;border-radius:8px}
 .empty{margin:auto;color:#aab;text-align:center}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px;border-bottom:1px solid #2b3a55}
 .tabs button.act{border-color:#33dcc9;color:#fff}
@@ -71,6 +73,8 @@ input,select,textarea{background:#f8faf7;border:1px solid #dde9df;color:#25382f;
 .tabs{border-color:#edf2eb;padding:10px;gap:6px}
 .tabs button.act{background:#e5f4e8;border-color:#acd7b5;color:#24784c;font-weight:600}
 .side{padding:16px}.box{background:#f8faf7;border-color:#e1ece1}.qr{border-color:#e1ece1}.qr:hover{background:#edf7ef}
+.avatar-preview{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#dff1e1}
+.settings-error{color:#b45445}
 #login{background:#193627a8;backdrop-filter:blur(4px)}
 #login form{background:#fff;border:1px solid #e3eee4;border-radius:20px;box-shadow:0 20px 60px #102e1d33;width:min(340px,calc(100vw - 32px))}
 #login h3{color:#214b33}
@@ -95,6 +99,7 @@ input,select,textarea{background:#f8faf7;border:1px solid #dde9df;color:#25382f;
   <span class="logo">丰收云客服</span><span id="rt" style="font-size:12px;color:#738e7b">● 连接中</span><span class="grow"></span>
   <button onclick="broadcast()">批量发送</button>
   <button onclick="tab('ann')">公告</button>
+  <button onclick="tab('cfg');$('side').scrollIntoView({behavior:'smooth',block:'start'})">头像和名字</button>
   <button id="notifBtn" onclick="toggleNotif()">提醒已关</button>
   <button onclick="window.open('/','_blank')">打开用户端</button>
   <button onclick="logout()">退出</button>
@@ -115,7 +120,7 @@ input,select,textarea{background:#f8faf7;border:1px solid #dde9df;color:#25382f;
       <select id="cGroup" style="width:120px;display:none" onchange="setGroup()"></select>
       <button id="endBtn" style="display:none" onclick="endSession()">结束会话</button><button id="delBtn" class="danger" style="display:none" onclick="delSession()">删除</button></div>
     <div id="msgs"><div class="empty" style="height:100%;display:flex;align-items:center;justify-content:center">从左侧选择一个访客会话</div></div>
-    <div class="compose"><textarea id="ta" placeholder="输入回复，Enter 发送，Shift+Enter 换行"></textarea><button class="pri" onclick="reply()">发送</button></div>
+    <div class="compose"><textarea id="ta" placeholder="输入回复，Enter 发送，Shift+Enter 换行"></textarea><div class="compose-tools"><button class="pri" onclick="reply()">发送</button><button type="button" id="mediaButton" disabled>图片/视频</button><input id="mediaInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" hidden></div></div>
   </div>
   <div class="panel"><div class="side"><div class="box" id="info">选择会话后显示访客资料</div></div></div>
   <div class="panel">
@@ -123,6 +128,7 @@ input,select,textarea{background:#f8faf7;border:1px solid #dde9df;color:#25382f;
     <div class="side" id="side"></div>
   </div>
 </div>
+<script src="/media.js"></script>
 <script>
 const $ = (i) => document.getElementById(i);
 let S = { sessions: [], config: {}, quick: [], auto: {}, groups: [], announcements: [] }, cur = null, curTab = 'quick', notif = false;
@@ -150,15 +156,14 @@ async function start() {
   $('login').style.display = 'none';
   renderAll();
   const es = new EventSource('/api/admin/events');
-  es.onopen = () => { $('rt').textContent = '● 实时在线'; $('rt').style.color = '#218762'; };
+  es.onopen = () => { $('rt').textContent = '● 实时在线'; $('rt').style.color = '#218762'; if (cur) syncCurrentSession(cur.id); };
   es.onerror = () => { $('rt').textContent = '● 重连中'; $('rt').style.color = '#e90'; };
   es.addEventListener('message', (e) => {
-    const { sid, message, session } = JSON.parse(e.data);
+    const { sid, message, position, session } = JSON.parse(e.data);
     upsert(session);
     if (cur && cur.id === sid) {
-      cur.messages.push(message);
+      applySessionMessage(sid, message, position);
       if (message.from === 'visitor') call('GET', '/api/admin/session/' + sid).then(() => { session.unread = 0; upsert(session); });
-      renderChat();
     } else if (message.from === 'visitor') notify(session.name, message.text);
   });
   es.addEventListener('presence', (e) => upsert(JSON.parse(e.data)));
@@ -166,9 +171,33 @@ async function start() {
 }
 function upsert(s) {
   const i = S.sessions.findIndex((x) => x.id === s.id);
-  if (i >= 0) S.sessions[i] = s; else S.sessions.push(s);
+  if (i >= 0) { if (s.updated >= S.sessions[i].updated) S.sessions[i] = s; } else S.sessions.push(s);
   S.sessions.sort((a, b) => b.updated - a.updated);
   renderList();
+}
+async function syncCurrentSession(sid) {
+  try {
+    const session = await call('GET', '/api/admin/session/' + sid);
+    if (cur && cur.id === sid && session.messages.length >= cur.messages.length) {
+      cur = session;
+      const summary = S.sessions.find((s) => s.id === sid);
+      if (summary) { summary.unread = 0; renderList(); }
+      renderChat();
+    }
+  } catch (error) {
+    console.error('同步会话失败', error);
+    $('rt').textContent = '● 会话同步失败，请重新选择会话';
+    $('rt').style.color = '#b45445';
+  }
+}
+function applySessionMessage(sid, message, position) {
+  if (!cur || cur.id !== sid) return;
+  if (!Number.isInteger(position) || position > cur.messages.length) {
+    syncCurrentSession(sid);
+  } else if (position === cur.messages.length) {
+    cur.messages.push(message);
+    renderChat();
+  }
 }
 function renderAll() { renderList(); renderChat(); renderTabs(); renderSide(); }
 function renderList() {
@@ -191,6 +220,7 @@ async function open_(id) {
 }
 function renderChat() {
   const on = !!cur;
+  $('mediaButton').disabled = !on || mediaSending;
   ['cGroup', 'endBtn', 'delBtn'].forEach((i) => ($(i).style.display = on ? '' : 'none'));
   if (!on) {
     $('cTitle').textContent = '请选择一个会话';
@@ -202,22 +232,51 @@ function renderChat() {
   $('cTitle').textContent = cur.name; $('cSub').textContent = (cur.ended ? '已结束' : '进行中') + ' · ' + (S.sessions.find((x) => x.id === cur.id)?.online ? '在线' : '离线');
   $('cGroup').innerHTML = '<option value="">未分组</option>' + S.groups.map((x) => `<option ${x === cur.group ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const box = $('msgs');
-  box.innerHTML = cur.messages.map((m) => `<div class="m ${m.from}">${esc(m.text)}<small>${fmt(m.t)}</small></div>`).join('');
+  box.innerHTML = cur.messages.map((m, i) => `<div class="m ${esc(m.from)}" data-index="${i}">${m.media ? '' : esc(m.text)}<small>${fmt(m.t)}</small></div>`).join('');
+  box.querySelectorAll('[data-index]').forEach((row) => {
+    const media = createMediaElement(cur.messages[Number(row.dataset.index)].media);
+    if (media) row.prepend(media);
+  });
   box.scrollTop = box.scrollHeight;
   $('info').innerHTML = `<b>${esc(cur.name)}</b><small>创建：${fmt(cur.created)}</small><small>消息数：${cur.messages.length}</small><small>分组：${esc(cur.group || '无')}</small>`;
 }
 async function reply(text) {
   text = (typeof text === 'string' ? text : $('ta').value).trim();
   if (!cur || !text) return;
+  const sid = cur.id;
   try {
-    await call('POST', `/api/admin/session/${cur.id}/reply`, { text });
-    if ($('ta').value.trim() === text) $('ta').value = '';
+    const result = await call('POST', `/api/admin/session/${sid}/reply`, { text });
+    if (result.session) upsert(result.session);
+    if (result.message) applySessionMessage(sid, result.message, result.position);
+    else if (cur && cur.id === sid) syncCurrentSession(sid);
+    if (cur && cur.id === sid && $('ta').value.trim() === text) $('ta').value = '';
   } catch (error) {
     console.error(error);
     alert('发送失败，请检查连接后重试。');
   }
 }
 $('ta').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); reply(); } };
+let mediaSending = false;
+$('mediaButton').onclick = () => { if (cur) $('mediaInput').click(); };
+$('mediaInput').onchange = async () => {
+  const file = $('mediaInput').files[0];
+  if (!file || !cur) return;
+  const sid = cur.id;
+  mediaSending = true;
+  $('mediaButton').disabled = true;
+  $('mediaButton').textContent = '发送中…';
+  try {
+    await uploadMedia(file, '/api/admin/session/' + encodeURIComponent(sid) + '/media');
+  } catch (error) {
+    console.error('发送媒体失败', error);
+    alert(error.message || '发送媒体失败，请重试。');
+  } finally {
+    $('mediaInput').value = '';
+    mediaSending = false;
+    $('mediaButton').disabled = !cur;
+    $('mediaButton').textContent = '图片/视频';
+  }
+};
 async function setGroup() { await call('PUT', '/api/admin/session/' + cur.id, { group: $('cGroup').value }); cur.group = $('cGroup').value; upsert({ ...S.sessions.find((x) => x.id === cur.id), group: cur.group }); renderChat(); }
 async function endSession() { if (cur) await call('PUT', '/api/admin/session/' + cur.id, { ended: true }); cur.ended = true; renderChat(); }
 async function delSession() { if (cur && confirm('确定删除该会话？')) await call('DELETE', '/api/admin/session/' + cur.id); }
@@ -237,7 +296,9 @@ function notify(t, b) {
 function tab(t) { curTab = t; renderTabs(); renderSide(); }
 function renderTabs() { $('tabs').innerHTML = TABS.map(([k, n]) => `<button class="${k === curTab ? 'act' : ''}" onclick="tab('${k}')">${n}</button>`).join(''); }
 const lines = (id) => $(id).value.split('\n').map((x) => x.trim()).filter(Boolean);
+let avatarPreviewUrl;
 function renderSide() {
+  if (avatarPreviewUrl) { URL.revokeObjectURL(avatarPreviewUrl); avatarPreviewUrl = undefined; }
   const el = $('side'), c = S.config;
   if (curTab === 'quick') {
     el.innerHTML = `<h4>快捷语（点击直接发送）</h4>${S.quick.map((q, i) => `<div class="qr" onclick="reply(S.quick[${i}])">${i + 1}. ${esc(q)}</div>`).join('') || '<small>暂无</small>'}
@@ -250,10 +311,16 @@ function renderSide() {
       <h4>关键词规则（格式：关键词=回复内容，每行一条）</h4><textarea id="ar" rows="6">${esc((a.rules || []).map((r) => r.kw + '=' + r.replies.join(' | ')).join('\n'))}</textarea>
       <small>同一访客冷却秒数</small><input id="ac" type="number" value="${a.cooldown ?? 20}"><button class="pri" onclick="saveAuto()">保存</button>`;
   } else if (curTab === 'cfg') {
-    const f = [['title', '标题'], ['tag', '平台标识'], ['status', '状态'], ['badge', '客服标签'], ['welcome', '欢迎语'], ['notice', '公告栏文字'], ['avatar', '头像图片URL']];
-    el.innerHTML = f.map(([k, n]) => `<small>${n}</small><input id="c_${k}" value="${esc(c[k])}">`).join('') +
+    const f = [['title', '页面标题（顶部名称）'], ['tag', '平台标识'], ['status', '状态'], ['badge', '客服名字（显示在聊天消息上）'], ['welcome', '欢迎语'], ['notice', '公告栏文字']];
+    el.innerHTML = `<h4>头像和名字</h4><small>客服名字显示在聊天消息上，头像显示在访客页面顶部。</small>
+      <img id="avatarPreview" class="avatar-preview" alt="头像预览" hidden>
+      <label for="avatarFile">选择头像图片（最大 512 KB）</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" onchange="previewAvatarFile()">
+      <label for="c_avatar">或填写头像图片 URL</label><input id="c_avatar" value="${esc(c.avatar)}" oninput="previewAvatarUrl()">
+      <button type="button" onclick="clearAvatar()">恢复默认头像</button><small>选择图片后需点击下方保存；支持 JPEG、PNG、GIF、WebP。</small>` +
+      f.map(([k, n]) => `<label for="c_${k}">${n}</label><input id="c_${k}" value="${esc(c[k])}">`).join('') +
       `<small>聊天链接模式</small><select id="c_linkMode">${[['none', '不处理'], ['copy', '点击复制，不打开'], ['jump', '直接点击跳转']].map(([v, n]) => `<option value="${v}" ${c.linkMode === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <button class="pri" onclick="saveCfg()">保存用户端设置</button>`;
+      <small id="cfgError" class="settings-error" role="alert"></small><button class="pri" id="saveCfg" onclick="saveCfg()">保存用户端设置</button>`;
+    previewAvatarUrl();
   } else if (curTab === 'link') {
     const u = location.origin + '/';
     el.innerHTML = `<h4>用户端链接和二维码</h4><div class="box">
@@ -272,6 +339,26 @@ function renderSide() {
       <h4>发布 / 编辑</h4><input id="at" placeholder="标题"><textarea id="ab" rows="3" placeholder="内容"></textarea>
       <button class="pri" onclick="addAnn()">发布公告</button><button class="danger" onclick="clearAnn()">清空公告</button>`;
   }
+}
+function setAvatarPreview(url) {
+  const preview = $('avatarPreview');
+  preview.hidden = !url;
+  if (url) preview.src = url; else preview.removeAttribute('src');
+}
+function previewAvatarUrl() {
+  if (avatarPreviewUrl) { URL.revokeObjectURL(avatarPreviewUrl); avatarPreviewUrl = undefined; }
+  $('avatarFile').value = '';
+  setAvatarPreview($('c_avatar').value.trim());
+}
+function previewAvatarFile() {
+  if (avatarPreviewUrl) { URL.revokeObjectURL(avatarPreviewUrl); avatarPreviewUrl = undefined; }
+  const file = $('avatarFile').files[0];
+  if (file) avatarPreviewUrl = URL.createObjectURL(file);
+  setAvatarPreview(avatarPreviewUrl || $('c_avatar').value.trim());
+}
+function clearAvatar() {
+  $('c_avatar').value = '';
+  previewAvatarUrl();
 }
 function generateLink() {
   const link = $('visitorLink'), img = $('visitorQr'), download = $('qrDownload');
@@ -307,7 +394,38 @@ async function saveAuto() {
   S.auto = await call('PUT', '/api/admin/auto', { enabled: $('ae').checked, fallback: $('af').checked, cooldown: $('ac').value, defaults: lines('ad'), rules });
   alert('已保存');
 }
-async function saveCfg() { const b = {}; Object.keys(S.config).forEach((k) => (b[k] = $('c_' + k).value)); S.config = await call('PUT', '/api/admin/config', b); alert('已保存'); }
+async function saveCfg() {
+  const button = $('saveCfg'), error = $('cfgError'), file = $('avatarFile').files[0];
+  error.textContent = '';
+  if (file && file.size > 512 * 1024) { error.textContent = '头像图片不能超过 512 KB。'; return; }
+  const b = {};
+  Object.keys(S.config).forEach((k) => (b[k] = $('c_' + k).value));
+  button.disabled = true;
+  try {
+    if (file) {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('无法读取头像图片'));
+        reader.readAsDataURL(file);
+      });
+      b.avatarUpload = data.slice(data.indexOf(',') + 1);
+    }
+    const response = await fetch('/api/admin/config', { method: 'PUT', headers: H(), body: JSON.stringify(b) });
+    const result = await response.json();
+    if (response.status === 401) $('login').style.display = 'flex';
+    if (!response.ok) throw new Error(result.error || '请求失败：HTTP ' + response.status);
+    S.config = result;
+    if (curTab === 'cfg') renderSide();
+    alert('已保存');
+  } catch (e) {
+    console.error('保存用户端设置失败', e);
+    error.textContent = e.message || '保存失败，请重试。';
+    if (!error.isConnected) alert('保存用户端设置失败，请重试。');
+  } finally {
+    button.disabled = false;
+  }
+}
 async function saveGroups() { S.groups = await call('PUT', '/api/admin/groups', lines('gt')); renderAll(); }
 async function addAnn() { if (!$('at').value) return; S.announcements = await call('PUT', '/api/admin/announcements', [{ title: $('at').value, body: $('ab').value, t: Date.now() }, ...S.announcements]); renderSide(); }
 async function clearAnn() { S.announcements = await call('PUT', '/api/admin/announcements', []); renderSide(); }

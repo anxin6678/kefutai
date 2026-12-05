@@ -5,6 +5,7 @@
   "require": {
     "php": ">=8.2",
     "ext-json": "*",
+    "ext-fileinfo": "*",
     "ext-mbstring": "*",
     "ext-pdo_mysql": "*",
     "chillerlan/php-qrcode": "^5.0"

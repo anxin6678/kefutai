@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cb4a68c04d1477f0497c1f8428b76960",
+    "content-hash": "96eb24a211899177363a6e4d2b580743",
     "packages": [
         {
             "name": "chillerlan/php-qrcode",
@@ -178,6 +178,7 @@
     "platform": {
         "php": ">=8.2",
         "ext-json": "*",
+        "ext-fileinfo": "*",
         "ext-mbstring": "*",
         "ext-pdo_mysql": "*"
     },
