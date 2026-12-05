@@ -12,7 +12,27 @@
 
 后台点击“头像和名字”或“用户端设置”，可修改聊天消息上的客服名字和访客页面顶部头像；头像可上传最大 512 KB 的 JPEG、PNG、GIF、WebP 图片，也可填写图片 URL，保存后对访客生效。页面标题可单独设置；头像和名字为全站共用，修改后已有聊天记录也显示当前名字。
 
-## Debian 12 部署（Nginx + PHP-FPM + MariaDB）
+## Debian 自动部署
+
+在全新的 Debian 12 或更新版本服务器上，先将域名的 A 记录指向服务器公网 IPv4，并开放 TCP 80 和 443。本脚本配置 IPv4 监听；如有 AAAA 记录，须先确保 IPv6 的证书验证和访问已另行配置，否则请移除该记录。需要 root 权限、可用的 systemd、网络连接，以及 MariaDB 的本机 root 管理权限。服务器没有 Git 时先执行 `sudo apt-get update && sudo apt-get install -y git`，然后执行：
+
+```sh
+git clone --branch fix/visitor-send-errors https://github.com/anxin6678/kefutai.git
+cd kefutai
+sudo bash scripts/deploy-debian.sh --domain chat.example.com --email admin@example.com
+```
+
+将域名和邮箱替换为自己的真实值。脚本非交互安装依赖、创建专用数据库和 PHP-FPM 池、配置 Nginx，并通过 Let's Encrypt 申请 HTTPS 证书；后台地址为 `https://域名/admin`。证书申请依赖公网域名和 80 端口，失败时脚本会报错并尝试恢复原有服务配置，不会提供明文的客服页面。证书由 Debian 的 Certbot 定时任务续期，需保持域名解析及 80 端口可用。
+
+首次部署会生成随机后台密码和数据库密码，保存在仅 root 可读的 `/etc/kefutai/credentials`。查看后台密码：
+
+```sh
+sudo grep '^ADMIN_PASSWORD=' /etc/kefutai/credentials
+```
+
+请妥善保管密码，限制后台访问，并定期备份数据库。重复运行相同命令会以 fast-forward 方式更新 `/var/www/kefutai`，保留数据库和密码；可选 `--branch 分支名` 指定 Git 分支，已有部署必须使用原分支。脚本不会接管已有的同名数据库、数据库账号、非本脚本管理的站点或 PHP-FPM 配置，也不会覆盖已有仓库的未提交文件；如需迁移现有数据或域名，请先备份并手动规划。失败后可检查错误并重新运行，已经创建的数据库和凭据会保留。
+
+## Debian 手动部署（Nginx + PHP-FPM + MariaDB）
 
 ### 1. 安装软件
 
